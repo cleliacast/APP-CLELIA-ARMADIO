@@ -1,0 +1,5 @@
+# File da NON caricare su GitHub
+venv/
+__pycache__/
+.qodo/
+.vscode/

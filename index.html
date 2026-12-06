@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <!-- viewport-fit=cover: su iPhone la pagina usa tutto lo schermo, anche la zona della "tacca" -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Armadio</title>
+
+  <!-- Collegamento al manifest: dice al telefono che questa pagina è un'app installabile -->
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Colore della barra in alto (Android/Chrome) -->
+  <meta name="theme-color" content="#b5838d">
+
+  <!-- Impostazioni specifiche per iPhone (Safari legge queste, non tutto il manifest) -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Armadio">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="schermata">
+    <h1>👗 Il mio Armadio</h1>
+    <p class="sottotitolo">I tuoi vestiti, i tuoi look.</p>
+    <!-- Qui app.js scriverà un messaggio (es. "pronta offline") -->
+    <p id="stato" class="stato">Caricamento…</p>
+  </main>
+
+  <!-- Lo script va in fondo: così quando parte, la pagina HTML è già stata creata -->
+  <script src="app.js"></script>
+</body>
+</html>

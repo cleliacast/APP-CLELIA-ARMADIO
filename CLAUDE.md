@@ -1,0 +1,50 @@
+# App armadio
+
+App personale per cellulare che cataloga i miei vestiti dalle foto e propone outfit completi con una percentuale di qualità.
+Sono una studentessa di IA alla prima app: spiegami in breve cosa fai e perché, in italiano, con codice semplice e commentato.
+Conosco Python ma non JavaScript: quando scrivi JavaScript, spiegalo confrontandolo con l'equivalente in Python.
+
+## Decisione importante: è una PWA, non un'app Streamlit
+Ho un iPhone ma non un Mac, e voglio un'icona nella schermata Home che apra un'app a schermo intero, che non sembri un sito.
+Per questo l'app è una **PWA (Progressive Web App)** in HTML, CSS e JavaScript, installabile da Safari con "Aggiungi alla schermata Home" (e su Android da Chrome con "Installa app").
+Streamlit non si usa più. Python resta per addestrare i modelli di IA sul computer (vedi sotto).
+
+## Strumenti
+- Windows, VS Code
+- App: HTML + CSS + JavaScript semplice, senza framework e senza fase di build (niente React, niente npm se non serve davvero)
+- PWA: `manifest.json` (nome, icona, schermo intero `display: standalone`) + service worker per funzionare offline
+- Dati e foto salvati **sul telefono** con IndexedDB (niente server, niente database online)
+- Pulsante "esporta / importa backup" (file JSON con dati e foto), perché i dati vivono solo sul dispositivo
+- Prova sul computer: estensione Live Server di VS Code
+- Prova sull'iPhone: l'app deve essere online in HTTPS, pubblicata gratis con GitHub Pages
+- Python (ambiente virtuale in `venv/`, attivazione: `venv\Scripts\activate`) solo per addestrare i modelli, che poi vengono esportati e usati dall'app nel browser
+- Niente API a pagamento (niente Claude o altre IA esterne dentro l'app): le parti intelligenti saranno modelli addestrati da me
+
+## Cosa fa l'app
+- Scheda di ogni capo: foto (dalla fotocamera o dalla galleria), categoria, colore, tessuto, texture, fantasia, note libere, calore (0–5), strato (base, intermedio, esterno)
+- Categorie: maglie, top, pantaloni, gonne, vestiti, scarpe, giacche, cappotti, borse, calze/collant, sciarpe, cappelli, guanti
+- Stato "in lavatrice": il capo può comparire nei look, con l'avviso "attenta, lava quel capo in tempo"
+- Domande prima dei look: come ti senti, occasione, outfit in mente, quanto vuoi essere coperta, quanto freddo senti oggi (1–10, valore proposto in base al periodo dell'anno)
+- Punteggio dei look a regole: abbinamenti di colore, al massimo una fantasia per look, look completo, calore del look (somma degli strati) vicino al calore obiettivo; per "sabato sera" il calore pesa meno
+- Consigli pratici ("ricordati la giacca"), bottone "altri look" che tiene visibili quelli già proposti, look preferiti
+- Manichino: una sagoma su cui compaiono le foto scontornate dei capi del look (busto, gambe, piedi, borsa). Le foto senza sfondo le preparo io con "Copia soggetto" dell'iPhone. Niente 3D realistico.
+
+## Fasi
+0. Preparare il computer (fatto)
+1. Base PWA: pagina, `manifest.json`, icona, service worker; installarla sull'iPhone tramite GitHub Pages
+2. Armadio: aggiungere un capo con foto e scheda, salvataggio in IndexedDB, galleria, modifica ed eliminazione, backup esporta/importa
+3. Lavatrice
+4. Colore automatico (k-means sui pixel della foto, scritto in JavaScript)
+5. Regole di stile e punteggio
+6. Generatore di outfit
+7. Manichino
+8. IA tipo di capo (CLIP nel browser, poi una mia CNN addestrata in Python ed esportata, per esempio in ONNX)
+9. IA che capisce le frasi (TF-IDF + regressione logistica addestrate in Python, pesi esportati in JSON e usati in JavaScript)
+10. IA che impara i miei gusti e il mio freddo da 👍/👎 e "avevo freddo / giusto / avevo caldo" (modello semplice aggiornato direttamente nell'app)
+
+Lavora una fase alla volta e fermati alla fine di ogni fase perché io possa provare l'app.
+
+## Stato attuale
+Fase 0 completata. Il vecchio `app.py` (Streamlit) non serve più come app: tienilo solo come riferimento.
+Fase 1: file creati (`index.html`, `style.css`, `app.js`, `manifest.json`, `sw.js`, `icons/`). Da fare: prova con Live Server, pubblicazione su GitHub Pages, installazione sull'iPhone.
+Ricorda: a ogni modifica dei file dell'app, aumentare la versione della cache in `sw.js` (`armadio-v1` → `armadio-v2`…).

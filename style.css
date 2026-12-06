@@ -1,0 +1,57 @@
+/* ===== Stile dell'app Armadio ===== */
+
+/* Variabili di colore: le definisco una volta e le riuso (come costanti in Python) */
+:root {
+  --colore-principale: #b5838d;
+  --sfondo: #fdf6f0;
+  --testo: #3d2c2e;
+}
+
+/* box-sizing: le misure includono bordi e spazi interni (più prevedibile) */
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--sfondo);
+  color: var(--testo);
+  /* Spazio per la tacca e la barra in basso dell'iPhone */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
+  /* Evita che il testo si ingrandisca da solo quando giri il telefono */
+  -webkit-text-size-adjust: 100%;
+  /* Niente evidenziazione grigia quando tocchi qualcosa: sembra più un'app */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* La schermata occupa tutto lo schermo e centra il contenuto */
+.schermata {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+
+h1 {
+  font-size: 2rem;
+  color: var(--colore-principale);
+}
+
+.sottotitolo {
+  font-size: 1.1rem;
+}
+
+.stato {
+  font-size: 0.85rem;
+  opacity: 0.6;
+}
