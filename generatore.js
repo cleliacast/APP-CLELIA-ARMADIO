@@ -4,7 +4,8 @@
 //     (sopra + sotto, oppure vestito) + scarpe + borsa, e a volte strati e accessori.
 //     Sul busto UN solo capo "di sopra" (niente maglia sopra maglia): col freddo si aggiungono
 //     una maglia intima sotto e una giacca o un cappotto sopra.
-//     Due capi di sopra solo se li ho scelti io in "Hai già in mente un capo?".
+//     Due capi di sopra solo se li ho scelti io in "Hai già in mente un capo?",
+//     oppure se rispondo "sì" a "Vuoi più strati sopra?" (base + intermedio, es. top + cardigan).
 //  2. ognuno riceve il punteggio di valutaLook (stile.js)
 //  3. tengo i migliori, saltando quelli quasi uguali tra loro o a quelli già proposti
 // Provare TUTTE le combinazioni sarebbe troppo lento (10 maglie × 8 pantaloni × 6 scarpe × …),
@@ -47,7 +48,8 @@ function gruppiDiCapi(capi) {
 }
 
 // Costruisce UN look a caso. "fissi" = Set degli id dei capi che ho in mente (vanno messi per forza).
-function lookACaso(gruppi, fissi, freddo) {
+// aStrati = true se ho risposto "sì" a "Vuoi più strati sopra?"
+function lookACaso(gruppi, fissi, freddo, aStrati) {
   const look = [];
   // Funzioni interne (come def dentro una def in Python):
   const haFisso = (lista) => lista.some((c) => fissi.has(c.id));
@@ -76,7 +78,15 @@ function lookACaso(gruppi, fissi, freddo) {
     // (look.push(...lista) = look.extend(lista) di Python)
     const sopraInMente = gruppi.sopra.filter((c) => fissi.has(c.id));
     if (sopraInMente.length) look.push(...sopraInMente);
-    else if (gruppi.sopra.length) metti(gruppi.sopra);
+    else if (aStrati) {
+      // A strati: sotto un capo di strato base (se non ne ho, uno qualunque),
+      // e nel 60% dei look sopra uno di strato intermedio. Le regole poi premiano
+      // i look col calore giusto: se fa caldo vinceranno quelli con un capo solo.
+      const base = gruppi.sopra.filter((c) => stratoDi(c) === "base");
+      metti(base.length ? base : gruppi.sopra);
+      const intermedi = gruppi.sopra.filter((c) => stratoDi(c) === "intermedio" && !look.includes(c));
+      forse(intermedi, 0.6);
+    } else if (gruppi.sopra.length) metti(gruppi.sopra);
     if (gruppi.gambe.length) metti(gruppi.gambe);
   }
 
@@ -126,7 +136,7 @@ function generaLook(capi, contesto, giaProposti = [], fissi = new Set()) {
   // Costruisco e valuto i look a caso. Map = dizionario chiave -> look (i doppioni li valuto una volta)
   const candidati = new Map();
   for (let i = 0; i < TENTATIVI; i++) {
-    const look = lookACaso(gruppi, fissi, contesto.freddo);
+    const look = lookACaso(gruppi, fissi, contesto.freddo, contesto.strati);
     if (look.length === 0) continue;
     const chiave = chiaveLook(look.map((c) => c.id));
     if (candidati.has(chiave)) continue;

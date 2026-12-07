@@ -69,6 +69,14 @@ const COPERTURE = {
   "tanto (maniche lunghe, gambe coperte)": [5, 6],
 };
 
+// "Vuoi più strati sopra?": testo del menu -> true/false (lo usa generatore.js).
+// No = un solo capo di sopra (+ giacca o cappotto col freddo).
+// Sì = sopra un capo di strato base ne può andare uno di strato intermedio (es. top + cardigan).
+const STRATI_SOPRA = {
+  "no, un capo solo (+ giacca)": false,
+  "sì, anche a strati (es. top + cardigan)": true,
+};
+
 // Pesi delle regole nella media finale. Per "sabato sera" il calore pesa meno.
 // umore e copertura contano solo se nelle domande ho chiesto qualcosa.
 // L'umore pesa tanto: se chiedo colori vivaci, un look tutto neutro deve scendere davvero.

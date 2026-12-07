@@ -10,7 +10,8 @@
   <link rel="manifest" href="manifest.json">
 
   <!-- Colore della barra in alto (Android/Chrome) -->
-  <meta name="theme-color" content="#b5838d">
+  <meta name="theme-color" content="#fdf6f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141012" media="(prefers-color-scheme: dark)">
 
   <!-- Impostazioni specifiche per iPhone (Safari legge queste, non tutto il manifest) -->
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,8 +24,20 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="barra">
-    <h1>👗 Il mio Armadio</h1>
+  <!-- Barra in alto, come nelle app Apple.
+       Nella pagina iniziale: titolo grande. Nelle altre schermate: "‹ Armadio" per tornare indietro,
+       titolo al centro e (solo nella scheda) "Salva" a destra. app.js decide cosa mostrare. -->
+  <header id="barra" class="barra grande">
+    <button id="btn-indietro" class="indietro" type="button" hidden>
+      <!-- La freccia "‹" disegnata con un SVG: una linea spezzata (path) -->
+      <svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true">
+        <path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      Armadio
+    </button>
+    <h1 id="titolo-barra">Il mio Armadio</h1>
+    <button id="btn-salva-barra" class="azione-barra" type="button" hidden>Salva</button>
   </header>
 
   <!-- ===== Schermata 1: la galleria dei capi ===== -->
@@ -71,7 +84,8 @@
   <!-- ===== Schermata 2: la scheda di un capo (nuovo o da modificare) ===== -->
   <main id="vista-scheda" hidden>
     <form id="form-capo">
-      <h2 id="titolo-scheda">Nuovo capo</h2>
+      <!-- class="titolo-vista": il titolo non si vede qui, app.js lo copia nella barra in alto -->
+      <h2 id="titolo-scheda" class="titolo-vista">Nuovo capo</h2>
 
       <!-- Toccando il riquadro si apre la scelta fotocamera / galleria del telefono -->
       <label class="foto-box">
@@ -138,7 +152,7 @@
         <select name="strato"></select>
       </label>
 
-      <label id="campo-calore">Calore: <output id="valore-calore">2</output> / 5
+      <label id="campo-calore"><span>Calore: <output id="valore-calore">2</output> / 5</span>
         <input name="calore" type="range" min="0" max="5" step="1" value="2">
       </label>
 
@@ -170,12 +184,12 @@
   <!-- ===== Schermata 3: prova un look (Fase 5) ===== -->
   <!-- Scelgo io i capi toccandoli; l'app calcola il punteggio con le regole di stile.js -->
   <main id="vista-look" hidden>
-    <h2>Prova un look</h2>
+    <h2 class="titolo-vista">Prova un look</h2>
     <p class="aiuto">Tocca i capi da mettere insieme: il punteggio si aggiorna subito.
       Sul manichino, tocca un capo per renderlo trasparente e vedere cosa c'è sotto.</p>
 
     <div class="domande">
-      <label>Quanto freddo senti oggi: <output id="valore-freddo">5</output> / 10
+      <label><span>Quanto freddo senti oggi: <output id="valore-freddo">5</output> / 10</span>
         <input id="input-freddo" type="range" min="1" max="10" step="1">
       </label>
       <label>Occasione
@@ -198,7 +212,7 @@
   <!-- ===== Schermata 4: proponimi dei look (Fase 6) ===== -->
   <!-- Rispondo alle domande, l'app costruisce i look con generatore.js -->
   <main id="vista-genera" hidden>
-    <h2>Proponimi dei look</h2>
+    <h2 class="titolo-vista">Proponimi dei look</h2>
 
     <!-- Fase 9: scrivo come va la giornata e l'IA (frasi.js) compila le domande qui sotto -->
     <div class="racconto">
@@ -220,7 +234,11 @@
       <label>Quanto vuoi essere coperta?
         <select id="gen-copertura"></select>
       </label>
-      <label>Quanto freddo senti oggi: <output id="gen-valore-freddo">5</output> / 10
+      <label>Vuoi più strati sopra? (la giacca va sempre bene)
+        <select id="gen-strati"></select>
+      </label>
+      <!-- <span>: testo e numero restano sulla stessa riga (il label mette i pezzi uno sotto l'altro) -->
+      <label><span>Quanto freddo senti oggi: <output id="gen-valore-freddo">5</output> / 10</span>
         <input id="gen-freddo" type="range" min="1" max="10" step="1">
       </label>
     </div>

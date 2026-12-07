@@ -263,13 +263,88 @@ filtro.addEventListener("change", mostraArmadio);
 
 // ---------- 6. Scheda del capo ----------
 
-// Mostra una delle schermate e nasconde le altre
+let vistaAttuale = vistaArmadio; // la schermata che si vede adesso
+
+// Mostra una delle schermate e nasconde le altre; sistema anche la barra in alto
 function mostraVista(vista) {
   for (const v of [vistaArmadio, vistaScheda, vistaLook, vistaGenera]) {
     v.hidden = v !== vista; // !== è "!=" di Python
   }
+  const home = vista === vistaArmadio;
+
+  // Barra: titolo grande nella pagina iniziale, "‹ Armadio" + titolo al centro nelle altre.
+  // classList.toggle("grande", home) = aggiunge la classe se home è true, la toglie se è false
+  el("barra").classList.toggle("grande", home);
+  el("btn-indietro").hidden = home;
+  el("btn-salva-barra").hidden = vista !== vistaScheda;
+  // Il titolo lo prendo dall'<h2 class="titolo-vista"> della schermata (nascosto dal CSS)
+  el("titolo-barra").textContent = home ? "Il mio Armadio" : vista.querySelector(".titolo-vista").textContent;
+
+  // Animazione: le schermate nuove entrano da destra, la pagina iniziale riappare sfumando
+  vista.classList.remove("entra-destra", "entra-sinistra");
+  void vista.offsetWidth; // trucco: obbliga il browser a ripartire da capo con l'animazione
+  vista.classList.add(home ? "entra-sinistra" : "entra-destra");
+
+  vistaAttuale = vista;
   window.scrollTo(0, 0);
 }
+
+// ---------- Tornare indietro: "‹ Armadio" in alto e swipe dal bordo sinistro ----------
+// Per ogni schermata, il bottone in fondo che già la chiude (e libera la memoria delle foto).
+// Tornare indietro = "premere" quel bottone, così non riscrivo lo stesso codice due volte.
+const BOTTONE_CHIUDI = {
+  "vista-scheda": "btn-annulla",
+  "vista-look": "btn-chiudi-look",
+  "vista-genera": "btn-chiudi-genera",
+};
+
+function tornaIndietro() {
+  const id = BOTTONE_CHIUDI[vistaAttuale.id]; // come dizionario.get(chiave) in Python
+  if (id) el(id).click(); // .click() = simula un tocco sul bottone
+}
+
+el("btn-indietro").addEventListener("click", tornaIndietro);
+// "Salva" in alto fa come il "Salva" in fondo: requestSubmit controlla anche i campi obbligatori
+el("btn-salva-barra").addEventListener("click", () => form.requestSubmit());
+
+// Swipe: tocco che parte dal bordo sinistro dello schermo e va verso destra, come nelle app Apple.
+// La schermata segue il dito; se lo sposto abbastanza, torno indietro.
+let swipe = null; // null (= None) se non sto facendo lo swipe, altrimenti {x, y, dx}
+
+document.addEventListener("touchstart", (e) => {
+  const t = e.touches[0]; // il primo dito
+  const dalBordo = t.clientX < 25;                                // partito entro 25 px dal bordo
+  const suUnCampo = e.target.closest("input, select, textarea");  // es. il cursore del freddo: non è uno swipe
+  swipe = vistaAttuale !== vistaArmadio && dalBordo && !suUnCampo ? { x: t.clientX, y: t.clientY, dx: 0 } : null;
+}, { passive: true }); // passive: non blocco lo scorrimento normale della pagina
+
+document.addEventListener("touchmove", (e) => {
+  if (!swipe) return;
+  const t = e.touches[0];
+  swipe.dx = Math.max(0, t.clientX - swipe.x); // quanto mi sono spostata a destra (mai negativo)
+  // Se il dito va più in verticale che in orizzontale, sto scorrendo la pagina: annullo lo swipe
+  if (Math.abs(t.clientY - swipe.y) > 40 && swipe.dx < 30) {
+    vistaAttuale.style.transform = "";
+    swipe = null;
+    return;
+  }
+  vistaAttuale.style.transform = `translateX(${swipe.dx}px)`; // la schermata segue il dito
+}, { passive: true });
+
+document.addEventListener("touchend", () => {
+  if (!swipe) return;
+  const vista = vistaAttuale;
+  if (swipe.dx > 90) {
+    vista.style.transform = "";
+    tornaIndietro();
+  } else {
+    // Spostamento troppo corto: la schermata torna al suo posto con un'animazione
+    vista.style.transition = "transform 0.2s ease";
+    vista.style.transform = "";
+    setTimeout(() => (vista.style.transition = ""), 200); // dopo 200 ms tolgo la transizione
+  }
+  swipe = null;
+});
 
 // Apre la scheda: vuota per un capo nuovo, compilata se gli passo un capo da modificare.
 // "capo = null" è un parametro con valore di default, come in Python: def apri_scheda(capo=None)
@@ -719,6 +794,7 @@ const urlPreferiti = [];
 riempiSelect(el("gen-umore"), Object.keys(UMORI));
 riempiSelect(el("gen-occasione"), OCCASIONI);
 riempiSelect(el("gen-copertura"), Object.keys(COPERTURE));
+riempiSelect(el("gen-strati"), Object.keys(STRATI_SOPRA));
 
 el("btn-genera").addEventListener("click", async () => {
   capiGenera = await tuttiICapi();
@@ -797,6 +873,8 @@ function contestoGenera() {
     occasione: el("gen-occasione").value,
     umore: el("gen-umore").value,
     copertura: el("gen-copertura").value,
+    // dal testo scelto nel menu a true/false, come STRATI_SOPRA[testo] in Python
+    strati: STRATI_SOPRA[el("gen-strati").value],
   };
 }
 
