@@ -11,8 +11,10 @@
 //  - quando scelgo la foto, colore.js trova i colori principali con k-means
 //  - il primo viene proposto nel menu "Colore", gli altri si vedono come pallini
 //  - ogni capo salva la sua "palette": [{nome, hex, quota}, …] (servirà per le regole di stile)
+// Fase 5: le regole di stile.
+//  - schermata "Prova un look": scelgo i capi, l'app dà il punteggio e spiega perché
 // Le funzioni del database (tuttiICapi, salvaCapo, …) sono in db.js,
-// quelle del colore (analizzaColori) in colore.js.
+// quelle del colore (analizzaColori) in colore.js, quelle dello stile (valutaLook) in stile.js.
 
 // ---------- 1. Liste fisse (come costanti in Python) ----------
 // [ ... ] in JavaScript è un "array", l'equivalente della lista Python
@@ -59,6 +61,7 @@ const el = (id) => document.getElementById(id); // scorciatoia, come: el = lambd
 
 const vistaArmadio = el("vista-armadio");
 const vistaScheda = el("vista-scheda");
+const vistaLook = el("vista-look");
 const galleria = el("galleria");
 const filtro = el("filtro-categoria");
 const form = el("form-capo");
@@ -125,6 +128,26 @@ menuConAltro(form.elements.texture, TEXTURE, "la texture");
 
 // ---------- 5. Galleria ----------
 
+// La scritta sotto la foto di una card: "● maglie · blu scuro + bianco"
+// (la uso sia nella galleria sia nella schermata "Prova un look")
+function testoCard(capo) {
+  const testo = document.createElement("span");
+  // [..].filter(Boolean) toglie i valori vuoti, join = " · ".join(...) di Python
+  // "medio" non lo scrivo: "polo · blu scuro", ma "polo · blu"
+  const tono = capo.tonalita === "medio" ? "" : capo.tonalita;
+  // "maglie · blu scuro + bianco" se c'è anche il secondo colore
+  const colore = [[capo.colore, tono].filter(Boolean).join(" "), capo.colore2].filter(Boolean).join(" + ");
+  testo.textContent = [capo.categoria, colore].filter(Boolean).join(" · ");
+  // Pallino col colore principale trovato nella foto (se il capo ha una palette)
+  if (capo.palette && capo.palette.length) {
+    const pallino = document.createElement("i");
+    pallino.className = "pallino";
+    pallino.style.background = capo.palette[0].hex;
+    testo.prepend(pallino); // prepend = mette all'inizio (append mette in fondo)
+  }
+  return testo;
+}
+
 // Ridisegna la galleria leggendo i capi dal database
 async function mostraArmadio() {
   // Le foto sono file in memoria: per mostrarle in un <img> serve un indirizzo temporaneo
@@ -171,22 +194,7 @@ async function mostraArmadio() {
     }
     img.alt = capo.categoria;
 
-    const testo = document.createElement("span");
-    // [..].filter(Boolean) toglie i valori vuoti, join = " · ".join(...) di Python
-    // "medio" non lo scrivo: "polo · blu scuro", ma "polo · blu"
-    const tono = capo.tonalita === "medio" ? "" : capo.tonalita;
-    // "maglie · blu scuro + bianco" se c'è anche il secondo colore
-    const colore = [[capo.colore, tono].filter(Boolean).join(" "), capo.colore2].filter(Boolean).join(" + ");
-    testo.textContent = [capo.categoria, colore].filter(Boolean).join(" · ");
-    // Pallino col colore principale trovato nella foto (se il capo ha una palette)
-    if (capo.palette && capo.palette.length) {
-      const pallino = document.createElement("i");
-      pallino.className = "pallino";
-      pallino.style.background = capo.palette[0].hex;
-      testo.prepend(pallino); // prepend = mette all'inizio (append mette in fondo)
-    }
-
-    apri.append(img, testo);
+    apri.append(img, testoCard(capo));
     apri.addEventListener("click", () => apriScheda(capo)); // tocco sulla card = apri la scheda
 
     // Bottone 🧺: mette o toglie il capo dalla lavatrice con un tocco
@@ -226,10 +234,11 @@ filtro.addEventListener("change", mostraArmadio);
 
 // ---------- 6. Scheda del capo ----------
 
-// Mostra una delle due schermate e nasconde l'altra
+// Mostra una delle tre schermate e nasconde le altre
 function mostraVista(vista) {
-  vistaArmadio.hidden = vista !== vistaArmadio; // !== è "!=" di Python
-  vistaScheda.hidden = vista !== vistaScheda;
+  for (const v of [vistaArmadio, vistaScheda, vistaLook]) {
+    v.hidden = v !== vista; // !== è "!=" di Python
+  }
   window.scrollTo(0, 0);
 }
 
@@ -440,7 +449,101 @@ el("btn-elimina").addEventListener("click", async () => {
 
 el("btn-aggiungi").addEventListener("click", () => apriScheda());
 
-// ---------- 7. Backup ----------
+// ---------- 7. Prova un look (Fase 5) ----------
+// Scelgo io i capi toccandoli; valutaLook (in stile.js) calcola il punteggio.
+
+let capiLook = [];      // tutti i capi dell'armadio, letti quando apro la schermata
+let sceltiLook = new Set(); // gli id dei capi scelti (Set = set() di Python)
+let urlLook = [];       // indirizzi temporanei delle foto, da liberare come in mostraArmadio
+
+el("btn-prova-look").addEventListener("click", async () => {
+  capiLook = await tuttiICapi();
+  capiLook.sort((a, b) => CATEGORIE.indexOf(a.categoria) - CATEGORIE.indexOf(b.categoria)); // in ordine di categoria
+  sceltiLook = new Set();
+  el("input-freddo").value = freddoDiOggi(); // freddo proposto in base al mese
+  disegnaSceltaCapi();
+  aggiornaPunteggio();
+  mostraVista(vistaLook);
+});
+
+// La griglia dei capi da toccare
+function disegnaSceltaCapi() {
+  urlLook.forEach((u) => URL.revokeObjectURL(u));
+  urlLook = [];
+  const griglia = el("scelta-capi");
+  griglia.innerHTML = "";
+
+  for (const capo of capiLook) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "capo apri";
+    const img = document.createElement("img");
+    if (capo.foto) {
+      const url = URL.createObjectURL(capo.foto);
+      urlLook.push(url);
+      img.src = url;
+    }
+    img.alt = capo.categoria;
+    card.append(img, testoCard(capo));
+
+    // Tocco = aggiungo o tolgo il capo dal look
+    card.addEventListener("click", () => {
+      if (sceltiLook.has(capo.id)) sceltiLook.delete(capo.id); // has = "in" di Python
+      else sceltiLook.add(capo.id);
+      // classList.toggle(nome, condizione): mette la classe se la condizione è vera, la toglie se è falsa
+      card.classList.toggle("scelto", sceltiLook.has(capo.id));
+      aggiornaPunteggio();
+    });
+    griglia.append(card);
+  }
+}
+
+// Ricalcola il punteggio e lo mostra
+function aggiornaPunteggio() {
+  const freddo = Number(el("input-freddo").value);
+  el("valore-freddo").textContent = freddo;
+  const box = el("risultato-look");
+  const scelti = capiLook.filter((c) => sceltiLook.has(c.id));
+
+  if (scelti.length === 0) {
+    box.innerHTML = "<p class='aiuto'>Nessun capo scelto.</p>";
+    return;
+  }
+
+  const esito = valutaLook(scelti, { freddo, occasione: el("input-occasione").value });
+
+  // Costruisco l'HTML del risultato come testo. Per sicurezza i testi passano da "pulisci",
+  // che impedisce a una nota o a un colore scritto a mano di diventare codice HTML.
+  let html = `<div class="punteggio">${esito.punteggio}%</div>`;
+  html += "<ul class='regole'>";
+  for (const r of esito.regole) {
+    html += `<li><b>${r.nome}: ${r.voto}/100</b> — ${r.motivi.map(pulisci).join("; ")}</li>`;
+  }
+  html += "</ul>";
+  for (const c of esito.consigli) html += `<p class="consiglio">💡 ${pulisci(c)}</p>`;
+  for (const a of esito.avvisi) html += `<p class="avviso">🧺 ${pulisci(a)}</p>`;
+  box.innerHTML = html;
+}
+
+// Trasforma i caratteri speciali dell'HTML (< > &) in testo innocuo, come html.escape() di Python
+function pulisci(testo) {
+  const div = document.createElement("div");
+  div.textContent = testo;
+  return div.innerHTML;
+}
+
+// "input" = mentre muovo lo slider; "change" = quando cambio la scelta del menu
+el("input-freddo").addEventListener("input", aggiornaPunteggio);
+el("input-occasione").addEventListener("change", aggiornaPunteggio);
+
+el("btn-svuota-look").addEventListener("click", () => {
+  sceltiLook = new Set();
+  disegnaSceltaCapi(); // ridisegno, così spariscono i bordi dei capi scelti
+  aggiornaPunteggio();
+});
+el("btn-chiudi-look").addEventListener("click", () => mostraVista(vistaArmadio));
+
+// ---------- 8. Backup ----------
 // Il backup è un file JSON con tutti i capi. Le foto dentro un JSON devono diventare testo:
 // uso il formato "data URL" (data:image/jpeg;base64,....), cioè la foto scritta in base64.
 
@@ -531,7 +634,7 @@ el("input-backup").addEventListener("change", async (evento) => {
   }
 });
 
-// ---------- 8. Avvio ----------
+// ---------- 9. Avvio ----------
 
 // Chiedo al browser di non cancellare mai i dati dell'app per fare spazio
 // (se non lo permette, pazienza: per questo c'è il backup)

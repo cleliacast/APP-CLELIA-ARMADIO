@@ -41,6 +41,9 @@
       <button id="btn-bucato-fatto" class="bottone" type="button">Bucato fatto ✓</button>
     </div>
 
+    <!-- Fase 5: apre la schermata dove scelgo io i capi e l'app dà il punteggio -->
+    <button id="btn-prova-look" class="bottone bottone-largo" type="button">✨ Prova un look</button>
+
     <p id="vuoto" class="vuoto" hidden>
       Il tuo armadio è vuoto.<br>Tocca <b>+</b> per aggiungere il primo capo.
     </p>
@@ -143,10 +146,41 @@
     </form>
   </main>
 
+  <!-- ===== Schermata 3: prova un look (Fase 5) ===== -->
+  <!-- Scelgo io i capi toccandoli; l'app calcola il punteggio con le regole di stile.js -->
+  <main id="vista-look" hidden>
+    <h2>Prova un look</h2>
+    <p class="aiuto">Tocca i capi da mettere insieme: il punteggio si aggiorna subito.</p>
+
+    <div class="domande">
+      <label>Quanto freddo senti oggi: <output id="valore-freddo">5</output> / 10
+        <input id="input-freddo" type="range" min="1" max="10" step="1">
+      </label>
+      <label>Occasione
+        <select id="input-occasione">
+          <option value="tutti i giorni">tutti i giorni</option>
+          <option value="università">università</option>
+          <option value="sabato sera">sabato sera</option>
+        </select>
+      </label>
+    </div>
+
+    <!-- Il risultato: app.js lo riempie con punteggio, regole, consigli e avvisi -->
+    <section id="risultato-look" class="risultato"></section>
+
+    <div id="scelta-capi" class="galleria piccola"></div>
+
+    <div class="riga-bottoni fondo">
+      <button id="btn-svuota-look" class="bottone secondario" type="button">Svuota</button>
+      <button id="btn-chiudi-look" class="bottone" type="button">Torna all'armadio</button>
+    </div>
+  </main>
+
   <!-- Gli script vanno in fondo: così quando partono, la pagina HTML è già stata creata.
-       db.js e colore.js prima di app.js, perché app.js usa le loro funzioni. -->
+       db.js, colore.js e stile.js prima di app.js, perché app.js usa le loro funzioni. -->
   <script src="db.js"></script>
   <script src="colore.js"></script>
+  <script src="stile.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

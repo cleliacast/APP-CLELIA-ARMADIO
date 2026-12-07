@@ -296,3 +296,82 @@ input[type="range"] {
   background: var(--card);
   font-size: 0.9rem;
 }
+
+/* ---------- Prova un look (Fase 5) ---------- */
+.bottone-largo {
+  width: 100%;
+  margin-bottom: 12px;
+}
+.aiuto {
+  font-size: 0.9rem;
+  opacity: 0.7;
+  margin: 4px 0 12px;
+}
+.domande {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.domande label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+/* Il riquadro del risultato resta attaccato in alto mentre scorro i capi */
+.risultato {
+  position: sticky;
+  top: env(safe-area-inset-top);
+  z-index: 1;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: var(--raggio);
+  background: var(--card);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  font-size: 0.85rem;
+}
+.risultato .aiuto {
+  margin: 0;
+}
+.punteggio {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--colore-principale);
+}
+.regole {
+  padding-left: 18px;
+  margin: 4px 0;
+  line-height: 1.4;
+}
+.consiglio, .avviso {
+  margin-top: 4px;
+  font-weight: 600;
+}
+.avviso {
+  color: var(--pericolo);
+}
+/* Griglia dei capi da scegliere: card più piccole */
+.galleria.piccola {
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+.galleria.piccola .capo {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 3px solid transparent;
+  text-align: left;
+}
+.galleria.piccola .capo span {
+  font-size: 0.75rem;
+  padding: 4px 6px;
+}
+/* Capo scelto: bordo colorato */
+.galleria.piccola .capo.scelto {
+  border-color: var(--colore-principale);
+}
+.fondo {
+  margin-top: 20px;
+}
