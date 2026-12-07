@@ -129,15 +129,46 @@ select, input:not([type="range"]), textarea {
   gap: 12px;
 }
 .capo {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  border: none;
+  position: relative; /* così il bottone 🧺 si posiziona rispetto alla card */
   border-radius: var(--raggio);
   background: var(--card);
   overflow: hidden;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+.capo .apri {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
   text-align: left;
+}
+/* Bottone 🧺 tondo, in alto a destra sopra la foto */
+.capo .lava {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 1.1rem;
+  opacity: 0.45; /* poco visibile quando il capo è pulito */
+}
+/* Capo in lavatrice: foto sbiadita, 🧺 evidenziato ed etichetta sotto */
+.capo.sporco img {
+  opacity: 0.4;
+}
+.capo.sporco .lava {
+  opacity: 1;
+  background: var(--colore-principale);
+}
+.capo.sporco .apri span::after {
+  content: " · in lavatrice";
+  color: var(--colore-principale);
+  font-weight: 600;
 }
 .capo img {
   width: 100%;
@@ -148,6 +179,36 @@ select, input:not([type="range"]), textarea {
 .capo span {
   padding: 8px 10px;
   font-size: 0.9rem;
+}
+
+/* ---------- Lavatrice ---------- */
+.barra-lavatrice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--raggio);
+  background: var(--colore-chiaro);
+}
+.barra-lavatrice span {
+  flex: 1;
+  font-weight: 600;
+}
+.barra-lavatrice .bottone {
+  flex: none;
+  padding: 8px 12px;
+}
+/* Casella "In lavatrice" nella scheda: casella e testo sulla stessa riga */
+#form-capo label.spunta {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.spunta input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--colore-principale);
 }
 
 /* ---------- Backup ---------- */

@@ -4,6 +4,9 @@
 //  - vederli in una galleria (con filtro per categoria)
 //  - modificarli ed eliminarli
 //  - esportare / importare un backup
+// Fase 3: la lavatrice.
+//  - ogni capo ha il campo inLavatrice (true / false, cioè True / False di Python)
+//  - bottone 🧺 sulle card, filtro "in lavatrice", bottone "Bucato fatto"
 // Le funzioni del database (tuttiICapi, salvaCapo, …) sono in db.js.
 
 // ---------- 1. Liste fisse (come costanti in Python) ----------
@@ -89,6 +92,9 @@ function menuConAltro(select, valori, cosa) {
 }
 
 riempiSelect(filtro, CATEGORIE, "Tutte le categorie");
+// Voce speciale del filtro, aggiunta subito dopo "Tutte le categorie" (posizione 1)
+const FILTRO_LAVATRICE = "__lavatrice__";
+filtro.add(new Option("🧺 In lavatrice", FILTRO_LAVATRICE), 1);
 riempiSelect(form.elements.categoria, CATEGORIE, "— scegli —");
 riempiSelect(form.elements.fantasia, FANTASIE, "—");
 riempiSelect(form.elements.strato, STRATI, "—");
@@ -110,18 +116,31 @@ async function mostraArmadio() {
 
   // filter è come una list comprehension: [c for c in capi if c["categoria"] == scelta]
   const scelta = filtro.value;
-  const visibili = scelta ? capi.filter((c) => c.categoria === scelta) : capi;
+  let visibili = capi;
+  if (scelta === FILTRO_LAVATRICE) visibili = capi.filter((c) => c.inLavatrice);
+  else if (scelta) visibili = capi.filter((c) => c.categoria === scelta);
 
   // `...${x}...` è una "template string", come la f-string f"...{x}..." di Python
   el("conteggio").textContent = `${visibili.length} ${visibili.length === 1 ? "capo" : "capi"}`;
   el("vuoto").hidden = capi.length > 0;
 
+  // Barra della lavatrice: quanti capi ci sono dentro (sum(1 for c in capi if c.inLavatrice))
+  const inLavatrice = capi.filter((c) => c.inLavatrice).length;
+  el("barra-lavatrice").hidden = inLavatrice === 0;
+  el("testo-lavatrice").textContent =
+    `🧺 ${inLavatrice} ${inLavatrice === 1 ? "capo" : "capi"} in lavatrice`;
+
   galleria.innerHTML = ""; // svuoto la galleria
   for (const capo of visibili) {
-    // Creo la card: <button class="capo"><img><span>testo</span></button>
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "capo";
+    // Creo la card:
+    // <div class="capo"> <button class="apri"><img><span>testo</span></button> <button class="lava">🧺</button> </div>
+    // (sono due bottoni separati perché in HTML un bottone non può stare dentro un altro)
+    const card = document.createElement("div");
+    card.className = capo.inLavatrice ? "capo sporco" : "capo";
+
+    const apri = document.createElement("button");
+    apri.type = "button";
+    apri.className = "apri";
 
     const img = document.createElement("img");
     if (capo.foto) {
@@ -135,11 +154,41 @@ async function mostraArmadio() {
     // [..].filter(Boolean) toglie i valori vuoti, join = " · ".join(...) di Python
     testo.textContent = [capo.categoria, capo.colore].filter(Boolean).join(" · ");
 
-    card.append(img, testo);
-    card.addEventListener("click", () => apriScheda(capo)); // tocco sulla card = apri la scheda
+    apri.append(img, testo);
+    apri.addEventListener("click", () => apriScheda(capo)); // tocco sulla card = apri la scheda
+
+    // Bottone 🧺: mette o toglie il capo dalla lavatrice con un tocco
+    const lava = document.createElement("button");
+    lava.type = "button";
+    lava.className = "lava";
+    lava.textContent = "🧺";
+    lava.setAttribute("aria-label", capo.inLavatrice ? "Togli dalla lavatrice" : "Metti in lavatrice");
+    lava.addEventListener("click", () => cambiaLavatrice(capo));
+
+    card.append(apri, lava);
     galleria.append(card);
   }
 }
+
+// Inverte lo stato lavatrice di un capo, lo salva e ridisegna la galleria
+async function cambiaLavatrice(capo) {
+  capo.inLavatrice = !capo.inLavatrice; // ! = not: True diventa False e viceversa
+  await salvaCapo(capo);
+  await mostraArmadio();
+}
+
+// "Bucato fatto": tutti i capi in lavatrice tornano puliti nell'armadio
+el("btn-bucato-fatto").addEventListener("click", async () => {
+  const capi = await tuttiICapi();
+  for (const capo of capi) {
+    if (capo.inLavatrice) {
+      capo.inLavatrice = false;
+      await salvaCapo(capo);
+    }
+  }
+  if (filtro.value === FILTRO_LAVATRICE) filtro.value = ""; // il filtro sarebbe vuoto: torno a "tutte"
+  await mostraArmadio();
+});
 
 filtro.addEventListener("change", mostraArmadio);
 
@@ -167,6 +216,9 @@ function apriScheda(capo = null) {
       if (campo.tagName === "SELECT") assicuraOpzione(campo, capo[nome]);
       campo.value = capo[nome] ?? "";
     }
+    // La casella di spunta non usa .value ma .checked (true/false).
+    // Nei capi vecchi inLavatrice non esiste (undefined): !! lo trasforma in false
+    form.elements.inLavatrice.checked = !!capo.inLavatrice;
   }
   fotoScelta = capo ? capo.foto : null; // "condizione ? a : b" = "a if condizione else b"
   mostraAnteprima(fotoScelta);
@@ -255,6 +307,7 @@ form.addEventListener("submit", async (evento) => {
   const capo = { foto: fotoScelta };
   for (const nome of CAMPI) capo[nome] = form.elements[nome].value.trim();
   capo.calore = Number(capo.calore); // dallo slider arriva il testo "3": lo trasformo in numero, come int("3")
+  capo.inLavatrice = form.elements.inLavatrice.checked;
   // I campi nascosti non contano: niente strato, e calore 0 (una borsa non scalda)
   if (el("campo-strato").hidden) capo.strato = "";
   if (el("campo-calore").hidden) capo.calore = 0;

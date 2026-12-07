@@ -46,6 +46,7 @@ Lavora una fase alla volta e fermati alla fine di ogni fase perché io possa pro
 
 ## Stato attuale
 Fase 0 completata. Il vecchio `app.py` (Streamlit) non serve più come app: tienilo solo come riferimento.
-Fase 1: file creati (`index.html`, `style.css`, `app.js`, `manifest.json`, `sw.js`, `icons/`). Pubblicata su GitHub Pages: https://cleliacast.github.io/APP-CLELIA-ARMADIO/ (repo: github.com/cleliacast/APP-CLELIA-ARMADIO, branch `main`, cartella root). Da fare: installazione sull'iPhone.
-Fase 2: scritta (`db.js` per IndexedDB, galleria + scheda capo in `index.html`/`app.js`, backup JSON con foto in base64, cache `armadio-v2`). Da provare.
+Fase 1: file creati (`index.html`, `style.css`, `app.js`, `manifest.json`, `sw.js`, `icons/`). Pubblicata su GitHub Pages: httpEEs://cleliacast.github.io/APP-CLELIA-ARMADIO/ (repo: github.com/cleliacast/APP-CLELIA-ARMADIO, branch `main`, cartella root). Da fare: installazione sull'iPhone.
+Fase 2: scritta (`db.js` per IndexedDB, galleria + scheda capo in `index.html`/`app.js`, backup JSON con foto in base64, menu a tendina con "altro…" per colore/tessuto/texture, strato e calore mostrati solo per le categorie dove servono). Completata e provata sull'iPhone (anche backup telefono → computer). Cache attuale: `armadio-v4`.
+Fase 3: scritta (campo `inLavatrice` sui capi, bottone 🧺 sulle card, filtro "In lavatrice", barra con "Bucato fatto ✓", casella nella scheda). Provata e funzionante sul computer (Live Server: si avvia con clic destro su index.html → "Open with Live Server"). L'avviso "lava quel capo in tempo" si farà nella Fase 6.
 Ricorda: a ogni modifica dei file dell'app, aumentare la versione della cache in `sw.js` (`armadio-v1` → `armadio-v2`…).

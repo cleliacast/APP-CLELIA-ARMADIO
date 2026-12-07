@@ -35,6 +35,12 @@
       <span id="conteggio" class="conteggio"></span>
     </div>
 
+    <!-- Barra della lavatrice: compare solo se almeno un capo è in lavatrice -->
+    <div id="barra-lavatrice" class="barra-lavatrice" hidden>
+      <span id="testo-lavatrice"></span>
+      <button id="btn-bucato-fatto" class="bottone" type="button">Bucato fatto ✓</button>
+    </div>
+
     <p id="vuoto" class="vuoto" hidden>
       Il tuo armadio è vuoto.<br>Tocca <b>+</b> per aggiungere il primo capo.
     </p>
@@ -101,6 +107,12 @@
 
       <label>Note
         <textarea name="note" rows="3" placeholder="es. si stropiccia, taglia grande…"></textarea>
+      </label>
+
+      <!-- Casella di spunta: checked = il capo è in lavatrice -->
+      <label class="spunta">
+        <input name="inLavatrice" type="checkbox">
+        🧺 In lavatrice
       </label>
 
       <div class="riga-bottoni">
