@@ -20,6 +20,14 @@ const TESSUTI = ["cotone", "lana", "lino", "seta", "jeans", "pelle", "ecopelle",
   "viscosa", "cashmere", "velluto", "pile", "maglia"];
 const TEXTURE = ["liscia", "a coste", "lavorata a maglia", "trapuntata", "pelosa", "lucida", "opaca", "stropicciata"];
 
+// Categorie per cui ha senso lo strato (si mettono una sopra l'altra sul busto)
+const CON_STRATO = ["maglie", "top", "vestiti", "giacche", "cappotti"];
+// Categorie per cui il calore non ha senso
+const SENZA_CALORE = ["borse"];
+// Strato proposto in automatico quando scelgo la categoria (le maglie no: possono essere base o intermedio)
+// { chiave: valore } = dizionario Python
+const STRATO_PROPOSTO = { top: "base", vestiti: "base", giacche: "esterno", cappotti: "esterno" };
+
 // I nomi dei campi del modulo che finiscono nella scheda del capo
 const CAMPI = ["categoria", "colore", "tessuto", "texture", "fantasia", "strato", "calore", "note"];
 
@@ -53,19 +61,40 @@ function riempiSelect(select, valori, vuota) {
   for (const v of valori) select.add(new Option(v, v)); // Option(testo visibile, valore)
 }
 
-// Aggiunge i suggerimenti a un <datalist>
-function riempiSuggerimenti(idLista, valori) {
-  const lista = el(idLista);
-  for (const v of valori) lista.append(new Option(v));
+// Valore speciale della voce "altro…" dei menu
+const ALTRO = "__altro__";
+
+// Se nel menu manca questo valore (es. un colore scritto a mano), lo aggiunge prima di "altro…".
+// Python: if valore and valore not in [o.value for o in select.options]: ...
+function assicuraOpzione(select, valore) {
+  const esiste = [...select.options].some((o) => o.value === valore); // some = any() di Python
+  if (valore && !esiste) {
+    select.add(new Option(valore, valore), select.options.length - 1); // inserisce prima dell'ultima voce
+  }
+}
+
+// Menu con la voce finale "altro…": se la scelgo, l'app chiede di scrivere il valore
+function menuConAltro(select, valori, cosa) {
+  riempiSelect(select, valori, "—");
+  select.add(new Option("altro…", ALTRO));
+
+  select.addEventListener("change", () => {
+    if (select.value !== ALTRO) return;
+    // prompt = una finestra con un campo di testo, come input() di Python.
+    // Restituisce il testo scritto, oppure null se premo Annulla.
+    const testo = (prompt(`Scrivi ${cosa}:`) || "").trim().toLowerCase();
+    assicuraOpzione(select, testo);
+    select.value = testo; // se è vuoto torna su "—"
+  });
 }
 
 riempiSelect(filtro, CATEGORIE, "Tutte le categorie");
 riempiSelect(form.elements.categoria, CATEGORIE, "— scegli —");
 riempiSelect(form.elements.fantasia, FANTASIE, "—");
 riempiSelect(form.elements.strato, STRATI, "—");
-riempiSuggerimenti("lista-colori", COLORI);
-riempiSuggerimenti("lista-tessuti", TESSUTI);
-riempiSuggerimenti("lista-texture", TEXTURE);
+menuConAltro(form.elements.colore, COLORI, "il colore");
+menuConAltro(form.elements.tessuto, TESSUTI, "il tessuto");
+menuConAltro(form.elements.texture, TEXTURE, "la texture");
 
 // ---------- 5. Galleria ----------
 
@@ -132,11 +161,17 @@ function apriScheda(capo = null) {
   if (capo) {
     // Copio i valori del capo nei campi del modulo.
     // capo[nome] ?? "" = "capo[nome], ma se manca usa una stringa vuota"
-    for (const nome of CAMPI) form.elements[nome].value = capo[nome] ?? "";
+    for (const nome of CAMPI) {
+      const campo = form.elements[nome];
+      // Un valore scritto con "altro…" non è nel menu: lo aggiungo, altrimenti non si vedrebbe
+      if (campo.tagName === "SELECT") assicuraOpzione(campo, capo[nome]);
+      campo.value = capo[nome] ?? "";
+    }
   }
   fotoScelta = capo ? capo.foto : null; // "condizione ? a : b" = "a if condizione else b"
   mostraAnteprima(fotoScelta);
   aggiornaCalore();
+  aggiornaCampiCategoria();
 
   el("titolo-scheda").textContent = capo ? "Modifica capo" : "Nuovo capo";
   el("btn-elimina").hidden = !capo; // ! = not
@@ -150,6 +185,21 @@ function mostraAnteprima(foto) {
   anteprima.hidden = !foto;
   el("testo-foto").hidden = !!foto; // !!x = bool(x)
 }
+
+// Mostra o nasconde strato e calore in base alla categoria scelta.
+// includes = "in" di Python:  categoria in CON_STRATO
+function aggiornaCampiCategoria() {
+  const categoria = form.elements.categoria.value;
+  el("campo-strato").hidden = !CON_STRATO.includes(categoria);
+  el("campo-calore").hidden = SENZA_CALORE.includes(categoria);
+}
+
+form.elements.categoria.addEventListener("change", () => {
+  // Se lo strato è ancora vuoto, propongo quello tipico della categoria
+  const proposto = STRATO_PROPOSTO[form.elements.categoria.value]; // undefined (≈ None) se manca
+  if (proposto && !form.elements.strato.value) form.elements.strato.value = proposto;
+  aggiornaCampiCategoria();
+});
 
 // Il numero accanto allo slider del calore
 function aggiornaCalore() {
@@ -205,6 +255,9 @@ form.addEventListener("submit", async (evento) => {
   const capo = { foto: fotoScelta };
   for (const nome of CAMPI) capo[nome] = form.elements[nome].value.trim();
   capo.calore = Number(capo.calore); // dallo slider arriva il testo "3": lo trasformo in numero, come int("3")
+  // I campi nascosti non contano: niente strato, e calore 0 (una borsa non scalda)
+  if (el("campo-strato").hidden) capo.strato = "";
+  if (el("campo-calore").hidden) capo.calore = 0;
 
   if (capoAperto) {
     capo.id = capoAperto.id;           // stesso id = sovrascrivo il capo esistente

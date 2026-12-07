@@ -73,27 +73,29 @@
         <select name="categoria" required></select>
       </label>
 
+      <!-- Menu a tendina: l'ultima voce "altro…" permette di scrivere un valore nuovo -->
       <label>Colore
-        <input name="colore" list="lista-colori" autocomplete="off" placeholder="es. blu">
+        <select name="colore"></select>
       </label>
 
       <label>Tessuto
-        <input name="tessuto" list="lista-tessuti" autocomplete="off" placeholder="es. cotone">
+        <select name="tessuto"></select>
       </label>
 
       <label>Texture
-        <input name="texture" list="lista-texture" autocomplete="off" placeholder="es. liscia">
+        <select name="texture"></select>
       </label>
 
       <label>Fantasia
         <select name="fantasia"></select>
       </label>
 
-      <label>Strato
+      <!-- Questi due campi app.js li nasconde per le categorie dove non servono (es. borse) -->
+      <label id="campo-strato">Strato
         <select name="strato"></select>
       </label>
 
-      <label>Calore: <output id="valore-calore">2</output> / 5
+      <label id="campo-calore">Calore: <output id="valore-calore">2</output> / 5
         <input name="calore" type="range" min="0" max="5" step="1" value="2">
       </label>
 
@@ -108,11 +110,6 @@
       <button id="btn-elimina" class="bottone pericolo" type="button" hidden>Elimina capo</button>
     </form>
   </main>
-
-  <!-- Suggerimenti per i campi di testo (compaiono mentre scrivi, ma puoi scrivere altro) -->
-  <datalist id="lista-colori"></datalist>
-  <datalist id="lista-tessuti"></datalist>
-  <datalist id="lista-texture"></datalist>
 
   <!-- Gli script vanno in fondo: così quando partono, la pagina HTML è già stata creata.
        db.js prima di app.js, perché app.js usa le sue funzioni. -->
