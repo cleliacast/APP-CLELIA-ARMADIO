@@ -19,6 +19,13 @@
   "cappelli",
   "guanti"
  ],
+ "maniche": [
+  "senza maniche",
+  "corte",
+  "tre quarti",
+  "lunghe"
+ ],
  "lato": 128,
- "validazione": 0.8737
+ "validazione": 0.8708,
+ "validazione_maniche": 0.9592
 }

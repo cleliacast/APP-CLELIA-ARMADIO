@@ -136,8 +136,9 @@ function classifica(gruppi, vettoreFoto) {
 // Quanto conta la mia CNN (cnn.js) rispetto a CLIP nella categoria finale:
 // 0 = solo CLIP, 1 = solo CNN. Scelto con addestramento/confronta.py sulle mie foto.
 const PESO_CNN = 0.5;
-// Lo stesso per le maniche (la seconda "testa" della CNN), scelto allo stesso modo
-const PESO_CNN_MANICHE = 0.5;
+// Lo stesso per le maniche (la seconda "testa" della CNN), scelto allo stesso modo.
+// Validazione incrociata su 19 mie foto: CLIP 16/19, CNN 15/19, insieme con peso 0.6–0.8 → 19/19.
+const PESO_CNN_MANICHE = 0.7;
 
 // Media pesata delle probabilità di CLIP e della CNN.
 // La CNN non conosce i cappotti (per lei sono giacche): valgono 0 (?? 0 = "se manca, 0").
