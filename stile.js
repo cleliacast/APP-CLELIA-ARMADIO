@@ -86,7 +86,10 @@ function freddoDiOggi() {
 
 // Calore che il look dovrebbe avere (scarpe escluse):
 // freddo 1 -> 2 (top + pantaloncini), freddo 10 -> 20 (maglia, maglione, cappotto, pantaloni, sciarpa…)
+// Dalla Fase 10 il calore obiettivo lo impara gusti.js dalle mie risposte "avevo freddo / caldo"
+// (all'inizio è ancora 2 × freddo). typeof … === "function": controllo che gusti.js sia caricato.
 function caloreObiettivo(freddo) {
+  if (typeof obiettivoPersonale === "function") return obiettivoPersonale(freddo);
   return 2 * freddo;
 }
 
@@ -275,7 +278,7 @@ function regolaCalore(capi, freddo) {
   // (scarto 2 -> 90, scarto 5 -> 60, scarto 11 o più -> 0)
   const voto = Math.max(0, 100 - 10 * Math.max(0, Math.abs(scarto) - 1));
 
-  let motivo = `calore ${totale}, ne serve circa ${obiettivo}`;
+  let motivo = `calore ${totale}, ne serve circa ${Math.round(obiettivo)}`;
   if (scarto < -2) motivo += ": rischi di avere freddo";
   else if (scarto > 2) motivo += ": rischi di avere caldo";
   else motivo += ": giusto";
@@ -401,6 +404,9 @@ function valutaLook(capi, contesto) {
   const pesate = [[colori, PESI.colori], [fantasie, PESI.fantasie], [calore, pesoCalore]];
   if (umore) pesate.push([umore, PESI.umore]);
   if (copertura) pesate.push([copertura, PESI.copertura]);
+  // Fase 10: i miei gusti (gusti.js). Il peso cresce con quanti look ho votato.
+  const gustiMiei = typeof regolaGusti === "function" ? regolaGusti(capi) : null;
+  if (gustiMiei) pesate.push([gustiMiei, gustiMiei.peso]);
   // reduce come sum(): sum(r.voto * p for r, p in pesate) / sum(p for r, p in pesate)
   const media =
     pesate.reduce((s, [r, p]) => s + r.voto * p, 0) / pesate.reduce((s, [, p]) => s + p, 0);
@@ -424,6 +430,6 @@ function valutaLook(capi, contesto) {
   const avvisi = capi.filter((c) => c.inLavatrice).map((c) => `Attenta, lava in tempo: ${nomeCapo(c)}`);
 
   // filter(Boolean) toglie le regole null (umore e copertura non richiesti)
-  const regole = [completezza, occasione, colori, fantasie, calore, umore, copertura].filter(Boolean);
+  const regole = [completezza, occasione, colori, fantasie, calore, umore, copertura, gustiMiei].filter(Boolean);
   return { punteggio, regole, consigli, avvisi };
 }

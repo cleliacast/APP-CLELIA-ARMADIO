@@ -87,6 +87,13 @@
         <div id="pallini-colori" class="pallini"></div>
       </div>
 
+      <!-- Fase 8: l'IA (tipo.js) dice che capo sembra. Toccando una pillola la scelgo io. -->
+      <div id="tipo-trovato" class="colori-trovati" hidden>
+        <span id="stato-tipo">🤖 Sembra:</span>
+        <div id="pillole-categoria" class="pallini"></div>
+        <div id="pillole-maniche" class="pallini"></div>
+      </div>
+
       <label>Categoria *
         <select name="categoria" required></select>
       </label>
@@ -193,6 +200,15 @@
   <main id="vista-genera" hidden>
     <h2>Proponimi dei look</h2>
 
+    <!-- Fase 9: scrivo come va la giornata e l'IA (frasi.js) compila le domande qui sotto -->
+    <div class="racconto">
+      <label>Raccontami la tua giornata (facoltativo)
+        <textarea id="gen-frase" rows="2" placeholder="es. stasera esco con le amiche, sono stanca e fa un freddo cane"></textarea>
+      </label>
+      <button id="btn-capisci" class="bottone secondario" type="button">🧠 Capisci e compila</button>
+      <p id="gen-capito" class="aiuto" hidden></p>
+    </div>
+
     <div class="domande">
       <!-- Le opzioni dei menu le aggiunge app.js dalle liste di stile.js -->
       <label>Come ti senti?
@@ -222,6 +238,13 @@
     <div id="gen-risultati" class="lista-look"></div>
     <button id="btn-altri-look" class="bottone secondario bottone-largo" type="button" hidden>🔄 Altri look</button>
 
+    <!-- Fase 10: cosa ha imparato l'app dai miei 👍/👎 e da "avevo freddo / caldo" -->
+    <section class="imparato">
+      <h2>🧠 Cosa ho imparato</h2>
+      <div id="riassunto-gusti"></div>
+      <button id="btn-dimentica-gusti" class="bottone secondario" type="button">Dimentica tutto</button>
+    </section>
+
     <section class="preferiti">
       <h2>⭐ Look preferiti</h2>
       <div id="lista-preferiti" class="lista-look"></div>
@@ -237,8 +260,12 @@
   <script src="db.js"></script>
   <script src="colore.js"></script>
   <script src="stile.js"></script>
+  <script src="gusti.js"></script>
   <script src="generatore.js"></script>
   <script src="manichino.js"></script>
+  <script src="frasi.js"></script>
+  <script src="cnn.js"></script>
+  <script src="tipo.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

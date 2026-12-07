@@ -1,0 +1,14 @@
+# Librerie per addestrare i modelli (NON servono all'app, che gira nel browser).
+# Installazione, con il venv attivo:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r addestramento/requisiti.txt
+torch
+torchvision
+onnx
+onnxscript
+onnxruntime
+pandas
+pyarrow
+pillow
+numpy
+scikit-learn

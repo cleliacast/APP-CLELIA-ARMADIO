@@ -3,3 +3,6 @@ venv/
 __pycache__/
 .qodo/
 .vscode/
+
+# Pesi PyTorch: all'app serve solo il file .onnx (lo script ora salva il .pt in ~/armadio-dati)
+modelli/*.pt

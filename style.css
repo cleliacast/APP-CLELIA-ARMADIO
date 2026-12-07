@@ -510,3 +510,50 @@ input[type="range"] {
 .manichino .pezzo.trasparente {
   opacity: 0.2;
 }
+
+/* ===== Fase 9: "Raccontami la tua giornata" ===== */
+.racconto {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.racconto label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+/* ===== Fase 10: voti sotto i look e "Cosa ho imparato" ===== */
+.voti {
+  margin: 8px 0;
+  font-size: 0.95rem;
+  line-height: 2.4;
+}
+.gruppo-voti {
+  display: inline-flex;
+  gap: 6px;
+}
+.voto {
+  padding: 2px 10px;
+  border: 1px solid #d9c5c7;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 1.1rem;
+}
+.voto:disabled {
+  opacity: 0.35;
+}
+.voto.scelto {
+  opacity: 1;
+  background: #f3e3e5;
+  border-color: #b5838d;
+}
+.imparato {
+  margin: 24px 0;
+}
+.imparato p {
+  margin: 4px 0;
+}

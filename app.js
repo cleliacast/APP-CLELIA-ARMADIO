@@ -81,6 +81,8 @@ let urlGalleria = [];   // indirizzi temporanei delle foto mostrate (vedi mostra
 let urlAnteprima = null;
 let paletteScelta = [];       // i colori trovati nella foto della scheda aperta
 let coloreAutomatico = false; // true = il colore nel menu l'ha messo l'app (posso cambiarlo io)
+let tipoAutomatico = false;     // come sopra, per la categoria proposta dall'IA (Fase 8)
+let manicheAutomatiche = false; // e per le maniche proposte dall'IA
 
 // ---------- 4. Preparazione della pagina ----------
 
@@ -297,6 +299,9 @@ function apriScheda(capo = null) {
   // capo?.palette = "capo.palette, ma se capo è null dai undefined" (niente errore)
   paletteScelta = capo?.palette ?? [];
   coloreAutomatico = false;
+  tipoAutomatico = false;
+  manicheAutomatiche = false;
+  el("tipo-trovato").hidden = true; // l'IA parte solo quando scelgo una foto nuova
   mostraColoriTrovati();
   // Capo senza colori, o analizzato con un metodo vecchio: li calcolo ora (senza cambiare il colore scelto)
   if (capo && capo.foto && capo.versionePalette !== VERSIONE_COLORE) trovaColori(capo.foto, false);
@@ -326,12 +331,19 @@ function aggiornaCampiCategoria() {
   el("campo-calore").hidden = SENZA_CALORE.includes(categoria);
 }
 
-form.elements.categoria.addEventListener("change", () => {
+// Da chiamare quando la categoria cambia (a mano o dall'IA)
+function dopoCambioCategoria() {
   // Se lo strato è ancora vuoto, propongo quello tipico della categoria
   const proposto = STRATO_PROPOSTO[form.elements.categoria.value]; // undefined (≈ None) se manca
   if (proposto && !form.elements.strato.value) form.elements.strato.value = proposto;
   aggiornaCampiCategoria();
+}
+
+form.elements.categoria.addEventListener("change", () => {
+  tipoAutomatico = false; // l'ho scelta io: l'IA non la tocca più
+  dopoCambioCategoria();
 });
+form.elements.maniche.addEventListener("change", () => (manicheAutomatiche = false));
 
 // Il numero accanto allo slider del calore
 function aggiornaCalore() {
@@ -368,6 +380,7 @@ inputFoto.addEventListener("change", async () => {
   try {
     fotoScelta = await ridimensionaFoto(file);
     mostraAnteprima(fotoScelta);
+    trovaTipo(fotoScelta); // senza await: l'IA lavora mentre si calcolano i colori
     await trovaColori(fotoScelta, true); // true = proponi anche il nome del colore nel menu
   } catch (errore) {
     console.error(errore);
@@ -397,6 +410,74 @@ async function trovaColori(foto, proponi) {
     form.elements.tonalita2.value = ceSecondo ? secondo.tono || "" : ""; // anche la sua tonalità
     coloreAutomatico = true;
     aggiornaTonalita2();
+  }
+}
+
+// ---------- Fase 8: l'IA riconosce categoria e maniche (tipo.js) ----------
+// Le proposte con probabilità sotto il 5% non le mostro
+const PROB_MINIMA = 0.05;
+
+async function trovaTipo(foto) {
+  el("tipo-trovato").hidden = false;
+  el("pillole-categoria").innerHTML = "";
+  el("pillole-maniche").innerHTML = "";
+  el("stato-tipo").textContent = modelloTipoPronto
+    ? "🤖 Guardo la foto…"
+    : "🤖 Preparo l'IA (la prima volta scarica circa 50 MB)…";
+
+  let risultato;
+  try {
+    risultato = await riconosciTipo(foto);
+  } catch (errore) {
+    console.error(errore);
+    el("stato-tipo").textContent = "🤖 Non riesco a riconoscere il capo (la prima volta serve internet).";
+    return;
+  }
+  // Mentre l'IA pensava, ho cambiato foto o chiuso la scheda? Allora questo risultato è vecchio.
+  if (foto !== fotoScelta) return;
+  el("stato-tipo").textContent = "🤖 Sembra:";
+
+  // Categoria: propongo la più probabile, se il menu è vuoto o l'aveva riempito l'IA
+  const categorie = risultato.categorie.filter((c) => c.prob >= PROB_MINIMA).slice(0, 3); // [:3]
+  if (!form.elements.categoria.value || tipoAutomatico) {
+    form.elements.categoria.value = categorie[0].nome;
+    tipoAutomatico = true;
+    dopoCambioCategoria();
+  }
+  disegnaPillole(el("pillole-categoria"), categorie, "", (c) => {
+    form.elements.categoria.value = c.nome;
+    tipoAutomatico = false;
+    dopoCambioCategoria();
+    mostraPilloleManiche(risultato.maniche); // le maniche contano solo per alcune categorie
+  });
+  mostraPilloleManiche(risultato.maniche);
+}
+
+// Le maniche le propongo solo se la categoria scelta le ha (maglie, vestiti…)
+function mostraPilloleManiche(maniche) {
+  const contenitore = el("pillole-maniche");
+  contenitore.innerHTML = "";
+  if (!CON_MANICHE.includes(form.elements.categoria.value)) return;
+  const proposte = maniche.filter((m) => m.prob >= PROB_MINIMA).slice(0, 2);
+  if (!form.elements.maniche.value || manicheAutomatiche) {
+    form.elements.maniche.value = proposte[0].nome;
+    manicheAutomatiche = true;
+  }
+  disegnaPillole(contenitore, proposte, "maniche ", (m) => {
+    form.elements.maniche.value = m.nome;
+    manicheAutomatiche = false;
+  });
+}
+
+// Una "pillola" per ogni proposta, es. "felpe 72%"; il tocco chiama alClic(proposta)
+function disegnaPillole(contenitore, proposte, prefisso, alClic) {
+  for (const p of proposte) {
+    const bottone = document.createElement("button");
+    bottone.type = "button";
+    bottone.className = "colore-trovato"; // stesso aspetto delle pillole dei colori
+    bottone.textContent = `${prefisso}${p.nome} ${Math.round(p.prob * 100)}%`;
+    bottone.addEventListener("click", () => alClic(p));
+    contenitore.append(bottone);
   }
 }
 
@@ -650,6 +731,7 @@ el("btn-genera").addEventListener("click", async () => {
   aggiornaQuantiFissi();
   svuotaRisultati();
   mostraPreferiti();
+  mostraRiassuntoGusti();
   mostraVista(vistaGenera);
 });
 
@@ -657,6 +739,50 @@ function aggiornaFreddoGenera() {
   el("gen-valore-freddo").textContent = el("gen-freddo").value;
 }
 el("gen-freddo").addEventListener("input", aggiornaFreddoGenera);
+
+// ---------- Fase 9: "Raccontami la tua giornata" (frasi.js) ----------
+// Il modello sul freddo dà una fascia: la trasformo nel valore dello slider (1–10)
+const FREDDO_DA_FASCIA = { caldo: 2, tiepido: 4, fresco: 6, gelo: 9 };
+// Sotto questa probabilità l'IA non è abbastanza sicura: il menu resta com'è
+const PROB_FRASE = 0.4;
+
+el("btn-capisci").addEventListener("click", async () => {
+  const testo = el("gen-frase").value.trim();
+  const capito = el("gen-capito");
+  capito.hidden = false;
+  if (!testo) {
+    capito.textContent = "Scrivi prima qualcosa sulla tua giornata.";
+    return;
+  }
+  let risposte;
+  try {
+    risposte = await capisciFrase(testo);
+  } catch (errore) {
+    console.error(errore);
+    capito.textContent = "Non riesco a caricare l'IA delle frasi.";
+    return;
+  }
+  const fatto = []; // cosa ho cambiato, per spiegarlo
+  // Per ogni domanda: se l'IA è abbastanza sicura e la frase ne parla, cambio il menu
+  const applica = (domanda, menu, etichetta) => {
+    const r = risposte[domanda];
+    if (r.classe === "nessuna" || r.prob < PROB_FRASE) return;
+    menu.value = r.classe;
+    fatto.push(`${etichetta}: ${r.classe} (${Math.round(r.prob * 100)}%)`);
+  };
+  applica("occasione", el("gen-occasione"), "occasione");
+  applica("umore", el("gen-umore"), "umore");
+  applica("copertura", el("gen-copertura"), "copertura");
+  const f = risposte.freddo;
+  if (f.classe !== "nessuna" && f.prob >= PROB_FRASE) {
+    el("gen-freddo").value = FREDDO_DA_FASCIA[f.classe];
+    aggiornaFreddoGenera();
+    fatto.push(`freddo: ${f.classe} → ${FREDDO_DA_FASCIA[f.classe]}/10 (${Math.round(f.prob * 100)}%)`);
+  }
+  capito.textContent = fatto.length
+    ? "🧠 Ho capito → " + fatto.join(" · ") + ". Controlla i menu qui sotto."
+    : "🧠 Non ho capito niente di utile: compila tu le domande qui sotto.";
+});
 
 // Accanto a "Hai già in mente un capo?" scrivo quanti ne ho scelti
 function aggiornaQuantiFissi() {
@@ -761,6 +887,9 @@ function cardLook({ capi, esito, contesto, urls, sottotitolo = "", ids = capi.ma
   for (const c of esito.consigli) card.append(paragrafo("consiglio", "💡 " + c));
   for (const a of esito.avvisi) card.append(paragrafo("avviso", "🧺 " + a));
 
+  // Fase 10: i miei voti, da cui l'app impara (gusti.js)
+  card.append(rigaVoti(capi, esito, contesto));
+
   // Il "perché" del punteggio, chiuso di partenza
   const dettagli = document.createElement("details");
   dettagli.innerHTML = "<summary>Perché questo punteggio</summary>" + htmlRegole(esito.regole);
@@ -769,6 +898,60 @@ function cardLook({ capi, esito, contesto, urls, sottotitolo = "", ids = capi.ma
   aggiornaStella(stella);
   return card;
 }
+
+// ---------- Fase 10: voti 👍/👎 e "avevo freddo / giusto / caldo" (gusti.js) ----------
+// Una riga di bottoni; dopo il tocco i bottoni di quel gruppo si spengono (un voto per look)
+function gruppoBottoni(scelte, alTocco) {
+  const gruppo = document.createElement("span");
+  gruppo.className = "gruppo-voti";
+  for (const [testo, valore, aiuto] of scelte) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "voto";
+    b.textContent = testo;
+    b.title = aiuto;
+    b.setAttribute("aria-label", aiuto);
+    b.addEventListener("click", () => {
+      alTocco(valore);
+      gruppo.querySelectorAll("button").forEach((x) => (x.disabled = true));
+      b.classList.add("scelto");
+      mostraRiassuntoGusti();
+    });
+    gruppo.append(b);
+  }
+  return gruppo;
+}
+
+function rigaVoti(capi, esito, contesto) {
+  const riga = document.createElement("div");
+  riga.className = "voti";
+  // Il calore del look lo prendo dalla regola "Calore" (find = il primo elemento che rispetta la condizione)
+  const calore = esito.regole.find((r) => r.nome === "Calore")?.totale ?? 0;
+  riga.append(
+    "Ti piace? ",
+    gruppoBottoni([["👍", true, "Mi piace"], ["👎", false, "Non mi piace"]], (piace) => imparaGusto(capi, piace)),
+    document.createElement("br"),
+    "L'ho messo: ",
+    gruppoBottoni(
+      [["🥶", "freddo", "Avevo freddo"], ["👌", "giusto", "Era giusto"], ["🥵", "caldo", "Avevo caldo"]],
+      (sensazione) => imparaFreddo(calore, contesto.freddo, sensazione)
+    )
+  );
+  return riga;
+}
+
+// Il riquadro "Cosa ho imparato" in fondo alla schermata dei look
+function mostraRiassuntoGusti() {
+  const box = el("riassunto-gusti");
+  box.innerHTML = "";
+  for (const riga of riassuntoGusti()) box.append(paragrafo("", riga));
+}
+
+el("btn-dimentica-gusti").addEventListener("click", () => {
+  if (!confirm("Dimentico tutto quello che ho imparato sui tuoi gusti e sul tuo freddo?")) return;
+  impostaGusti(null);
+  mostraRiassuntoGusti();
+});
 
 // ---------- Look preferiti ----------
 // Li salvo in localStorage: un piccolo "dizionario" del browser che resta sul telefono.
@@ -866,9 +1049,10 @@ el("btn-esporta").addEventListener("click", async () => {
     capiTesto.push({ ...capo, foto: capo.foto ? await fotoInTesto(capo.foto) : null });
   }
   // versione 2: c'è anche la lista dei look preferiti (Fase 6)
+  // versione 3: c'è anche quello che l'app ha imparato sui miei gusti e sul mio freddo (Fase 10)
   const backup = {
-    app: "armadio", versione: 2, data: new Date().toISOString(),
-    capi: capiTesto, preferiti: leggiPreferiti(),
+    app: "armadio", versione: 3, data: new Date().toISOString(),
+    capi: capiTesto, preferiti: leggiPreferiti(), gusti,
   };
 
   const giorno = new Date().toISOString().slice(0, 10); // "2026-12-07" (slice = [0:10] di Python)
@@ -920,6 +1104,8 @@ el("input-backup").addEventListener("change", async (evento) => {
     await sostituisciTuttiICapi(capi);
     // I preferiti (i backup vecchi, versione 1, non li hanno: lascio quelli che ci sono)
     if (Array.isArray(backup.preferiti)) scriviPreferiti(backup.preferiti);
+    // I gusti imparati (solo dai backup versione 3 in poi)
+    if (backup.gusti) impostaGusti(backup.gusti);
     filtro.value = "";
     await mostraArmadio();
     alert("Backup importato ✓");

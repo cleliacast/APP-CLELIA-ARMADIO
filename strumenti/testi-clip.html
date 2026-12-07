@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!-- Strumento da usare SOLO sul computer (con Live Server), non fa parte dell'app.
+     Calcola i vettori delle frasi di tipo.js con la metà "testo" di MobileCLIP
+     e li salva in clip-testi.json. Va rifatto solo se cambi le frasi in tipo.js.
+     Poi: metti il file scaricato nella cartella dell'app (al posto del vecchio)
+     e aumenta la versione della cache in sw.js. -->
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <title>Calcola clip-testi.json</title>
+  <style>body { font-family: sans-serif; margin: 2em; }</style>
+</head>
+<body>
+  <h1>Vettori delle frasi per CLIP</h1>
+  <p id="stato">Scarico il modello dei testi (la prima volta ~170 MB)…</p>
+  <button id="scarica" hidden>Scarica clip-testi.json</button>
+
+  <!-- Prendo le frasi direttamente da tipo.js, così non le scrivo due volte -->
+  <script src="../tipo.js"></script>
+  <!-- type="module" permette di usare "await" direttamente, fuori dalle funzioni -->
+  <script type="module">
+    const T = await import(URL_TRANSFORMERS);
+    const tokenizer = await T.AutoTokenizer.from_pretrained(MODELLO_CLIP);
+    // fp32 = pesi non compressi: qui sul computer posso permettermelo, ed è il più preciso
+    const modello = await T.CLIPTextModelWithProjection.from_pretrained(MODELLO_CLIP, { dtype: "fp32" });
+
+    // {nome: [frasi]} → {nome: [vettori]}
+    async function vettori(gruppi) {
+      const risultato = {};
+      for (const [nome, frasi] of Object.entries(gruppi)) {
+        const ingressi = tokenizer(frasi.map(fraseCompleta), { padding: "max_length", truncation: true });
+        const { text_embeds } = await modello(ingressi);
+        // tolist() → array di array; arrotondo a 4 decimali per un file più leggero
+        risultato[nome] = text_embeds.normalize(2, -1).tolist()
+          .map((v) => v.map((x) => Math.round(x * 1e4) / 1e4));
+      }
+      return risultato;
+    }
+
+    const testi = {
+      modello: MODELLO_CLIP,
+      categorie: await vettori(FRASI_CATEGORIE),
+      maniche: await vettori(FRASI_MANICHE),
+    };
+    const json = JSON.stringify(testi);
+    document.getElementById("stato").textContent = `Fatto: ${json.length} caratteri.`;
+
+    // Il bottone crea un file dal testo e lo fa scaricare
+    const bottone = document.getElementById("scarica");
+    bottone.hidden = false;
+    bottone.onclick = () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      a.download = "clip-testi.json";
+      a.click();
+    };
+    window.risultato = json; // utile per le prove automatiche
+  </script>
+</body>
+</html>
