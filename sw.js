@@ -6,13 +6,14 @@
 
 // Nome della cache. IMPORTANTE: quando modifichi i file dell'app,
 // cambia il numero (v1 -> v2) così il telefono scarica le versioni nuove.
-const CACHE = "armadio-v1";
+const CACHE = "armadio-v2";
 
 // Elenco dei file da salvare per l'uso offline (come una lista Python)
 const FILE_APP = [
   "./",
   "index.html",
   "style.css",
+  "db.js",
   "app.js",
   "manifest.json",
   "icons/icon-180.png",

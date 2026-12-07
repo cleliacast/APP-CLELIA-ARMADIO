@@ -3,8 +3,12 @@
 /* Variabili di colore: le definisco una volta e le riuso (come costanti in Python) */
 :root {
   --colore-principale: #b5838d;
+  --colore-chiaro: #f1e3e4;
   --sfondo: #fdf6f0;
+  --card: #ffffff;
   --testo: #3d2c2e;
+  --pericolo: #b23a48;
+  --raggio: 14px;
 }
 
 /* box-sizing: le misure includono bordi e spazi interni (più prevedibile) */
@@ -13,8 +17,10 @@
   margin: 0;
 }
 
-html, body {
-  height: 100%;
+/* Gli elementi con l'attributo "hidden" devono sparire sempre,
+   anche se altre regole dicono display: flex o grid */
+[hidden] {
+  display: none !important;
 }
 
 body {
@@ -24,34 +30,177 @@ body {
   /* Spazio per la tacca e la barra in basso dell'iPhone */
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
            env(safe-area-inset-bottom) env(safe-area-inset-left);
-  /* Evita che il testo si ingrandisca da solo quando giri il telefono */
   -webkit-text-size-adjust: 100%;
-  /* Niente evidenziazione grigia quando tocchi qualcosa: sembra più un'app */
   -webkit-tap-highlight-color: transparent;
 }
 
-/* La schermata occupa tutto lo schermo e centra il contenuto */
-.schermata {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 24px;
-  text-align: center;
+/* ---------- Barra in alto ---------- */
+.barra {
+  padding: 16px 16px 8px;
 }
-
-h1 {
-  font-size: 2rem;
+.barra h1 {
+  font-size: 1.6rem;
   color: var(--colore-principale);
 }
 
-.sottotitolo {
-  font-size: 1.1rem;
+main {
+  padding: 8px 16px 110px; /* spazio in basso per il bottone "+" */
+  max-width: 700px;
+  margin: 0 auto;
 }
 
-.stato {
-  font-size: 0.85rem;
+/* ---------- Campi e bottoni ---------- */
+/* font-size 16px: sotto questa misura l'iPhone fa zoom quando tocchi un campo */
+input, select, textarea, button {
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+}
+select, input:not([type="range"]), textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d9c5c7;
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.bottone {
+  flex: 1;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 12px;
+  background: var(--colore-principale);
+  color: white;
+  font-weight: 600;
+}
+.bottone.secondario {
+  background: var(--colore-chiaro);
+  color: var(--testo);
+}
+.bottone.pericolo {
+  width: 100%;
+  background: transparent;
+  color: var(--pericolo);
+  border: 1px solid var(--pericolo);
+}
+.riga-bottoni {
+  display: flex;
+  gap: 10px;
+}
+
+/* Bottone rotondo "+" fisso in basso a destra */
+.bottone-tondo {
+  position: fixed;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  width: 60px;
+  height: 60px;
+  border: none;
+  border-radius: 50%;
+  background: var(--colore-principale);
+  color: white;
+  font-size: 2rem;
+  line-height: 1;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* ---------- Galleria ---------- */
+.filtri {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.conteggio {
+  white-space: nowrap;
   opacity: 0.6;
+}
+.vuoto {
+  text-align: center;
+  padding: 40px 0;
+  opacity: 0.7;
+  line-height: 1.6;
+}
+
+/* Griglia: tante colonne quante ne stanno, ognuna larga almeno 140px */
+.galleria {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+.capo {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: none;
+  border-radius: var(--raggio);
+  background: var(--card);
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  text-align: left;
+}
+.capo img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: contain; /* mostra tutto il capo, senza tagliarlo */
+  background: var(--colore-chiaro);
+}
+.capo span {
+  padding: 8px 10px;
+  font-size: 0.9rem;
+}
+
+/* ---------- Backup ---------- */
+.backup {
+  margin-top: 32px;
+  padding: 16px;
+  border-radius: var(--raggio);
+  background: var(--card);
+}
+.backup h2 {
+  font-size: 1.1rem;
+  margin-bottom: 4px;
+}
+.backup p {
+  font-size: 0.85rem;
+  opacity: 0.7;
+  margin-bottom: 12px;
+}
+
+/* ---------- Scheda del capo ---------- */
+#form-capo {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+#form-capo label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.foto-box {
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  border: 2px dashed #d9c5c7;
+  border-radius: var(--raggio);
+  background: var(--card);
+  overflow: hidden;
+  text-align: center;
+  font-weight: normal !important;
+}
+.foto-box img {
+  width: 100%;
+  max-height: 50vh;
+  object-fit: contain;
+}
+.foto-box span {
+  padding: 20px;
+  opacity: 0.7;
+}
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--colore-principale);
 }

@@ -21,7 +21,7 @@ Streamlit non si usa più. Python resta per addestrare i modelli di IA sul compu
 - Niente API a pagamento (niente Claude o altre IA esterne dentro l'app): le parti intelligenti saranno modelli addestrati da me
 
 ## Cosa fa l'app
-- Scheda di ogni capo: foto (dalla fotocamera o dalla galleria), categoria, colore, tessuto, texture, fantasia, note libere, calore (0–5), strato (base, intermedio, esterno)
+- Scheda di ogni capo: foto (dalla fotocamera o dalla galleria), categoria, colo .re, tessuto, texture, fantasia, note libere, calore (0–5), strato (base, intermedio, esterno)
 - Categorie: maglie, top, pantaloni, gonne, vestiti, scarpe, giacche, cappotti, borse, calze/collant, sciarpe, cappelli, guanti
 - Stato "in lavatrice": il capo può comparire nei look, con l'avviso "attenta, lava quel capo in tempo"
 - Domande prima dei look: come ti senti, occasione, outfit in mente, quanto vuoi essere coperta, quanto freddo senti oggi (1–10, valore proposto in base al periodo dell'anno)
@@ -46,5 +46,6 @@ Lavora una fase alla volta e fermati alla fine di ogni fase perché io possa pro
 
 ## Stato attuale
 Fase 0 completata. Il vecchio `app.py` (Streamlit) non serve più come app: tienilo solo come riferimento.
-Fase 1: file creati (`index.html`, `style.css`, `app.js`, `manifest.json`, `sw.js`, `icons/`). Da fare: prova con Live Server, pubblicazione su GitHub Pages, installazione sull'iPhone.
+Fase 1: file creati (`index.html`, `style.css`, `app.js`, `manifest.json`, `sw.js`, `icons/`). Pubblicata su GitHub Pages: https://cleliacast.github.io/APP-CLELIA-ARMADIO/ (repo: github.com/cleliacast/APP-CLELIA-ARMADIO, branch `main`, cartella root). Da fare: installazione sull'iPhone.
+Fase 2: scritta (`db.js` per IndexedDB, galleria + scheda capo in `index.html`/`app.js`, backup JSON con foto in base64, cache `armadio-v2`). Da provare.
 Ricorda: a ogni modifica dei file dell'app, aumentare la versione della cache in `sw.js` (`armadio-v1` → `armadio-v2`…).

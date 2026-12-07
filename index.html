@@ -23,14 +23,100 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="schermata">
+  <header class="barra">
     <h1>👗 Il mio Armadio</h1>
-    <p class="sottotitolo">I tuoi vestiti, i tuoi look.</p>
-    <!-- Qui app.js scriverà un messaggio (es. "pronta offline") -->
-    <p id="stato" class="stato">Caricamento…</p>
+  </header>
+
+  <!-- ===== Schermata 1: la galleria dei capi ===== -->
+  <main id="vista-armadio">
+    <div class="filtri">
+      <!-- Le opzioni le aggiunge app.js partendo dalla lista delle categorie -->
+      <select id="filtro-categoria" aria-label="Filtra per categoria"></select>
+      <span id="conteggio" class="conteggio"></span>
+    </div>
+
+    <p id="vuoto" class="vuoto" hidden>
+      Il tuo armadio è vuoto.<br>Tocca <b>+</b> per aggiungere il primo capo.
+    </p>
+
+    <!-- Qui app.js mette una "card" per ogni capo -->
+    <div id="galleria" class="galleria"></div>
+
+    <section class="backup">
+      <h2>Backup</h2>
+      <p>I capi sono salvati solo su questo telefono: esporta ogni tanto un backup.</p>
+      <div class="riga-bottoni">
+        <button id="btn-esporta" class="bottone secondario" type="button">Esporta backup</button>
+        <!-- Un input file nascosto: il bottone "Importa" lo "clicca" al posto nostro -->
+        <button id="btn-importa" class="bottone secondario" type="button">Importa backup</button>
+        <input id="input-backup" type="file" accept="application/json,.json" hidden>
+      </div>
+    </section>
+
+    <!-- Bottone rotondo fisso in basso a destra -->
+    <button id="btn-aggiungi" class="bottone-tondo" type="button" aria-label="Aggiungi capo">+</button>
   </main>
 
-  <!-- Lo script va in fondo: così quando parte, la pagina HTML è già stata creata -->
+  <!-- ===== Schermata 2: la scheda di un capo (nuovo o da modificare) ===== -->
+  <main id="vista-scheda" hidden>
+    <form id="form-capo">
+      <h2 id="titolo-scheda">Nuovo capo</h2>
+
+      <!-- Toccando il riquadro si apre la scelta fotocamera / galleria del telefono -->
+      <label class="foto-box">
+        <img id="anteprima" alt="Foto del capo" hidden>
+        <span id="testo-foto">📷 Tocca per scattare o scegliere una foto</span>
+        <input id="input-foto" type="file" accept="image/*" hidden>
+      </label>
+
+      <label>Categoria *
+        <select name="categoria" required></select>
+      </label>
+
+      <label>Colore
+        <input name="colore" list="lista-colori" autocomplete="off" placeholder="es. blu">
+      </label>
+
+      <label>Tessuto
+        <input name="tessuto" list="lista-tessuti" autocomplete="off" placeholder="es. cotone">
+      </label>
+
+      <label>Texture
+        <input name="texture" list="lista-texture" autocomplete="off" placeholder="es. liscia">
+      </label>
+
+      <label>Fantasia
+        <select name="fantasia"></select>
+      </label>
+
+      <label>Strato
+        <select name="strato"></select>
+      </label>
+
+      <label>Calore: <output id="valore-calore">2</output> / 5
+        <input name="calore" type="range" min="0" max="5" step="1" value="2">
+      </label>
+
+      <label>Note
+        <textarea name="note" rows="3" placeholder="es. si stropiccia, taglia grande…"></textarea>
+      </label>
+
+      <div class="riga-bottoni">
+        <button id="btn-annulla" class="bottone secondario" type="button">Annulla</button>
+        <button class="bottone" type="submit">Salva</button>
+      </div>
+      <button id="btn-elimina" class="bottone pericolo" type="button" hidden>Elimina capo</button>
+    </form>
+  </main>
+
+  <!-- Suggerimenti per i campi di testo (compaiono mentre scrivi, ma puoi scrivere altro) -->
+  <datalist id="lista-colori"></datalist>
+  <datalist id="lista-tessuti"></datalist>
+  <datalist id="lista-texture"></datalist>
+
+  <!-- Gli script vanno in fondo: così quando partono, la pagina HTML è già stata creata.
+       db.js prima di app.js, perché app.js usa le sue funzioni. -->
+  <script src="db.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

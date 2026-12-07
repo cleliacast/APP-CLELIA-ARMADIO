@@ -1,35 +1,335 @@
 // ===== app.js: la logica dell'app =====
-// Per ora fa solo due cose:
-// 1. registra il service worker (il file che fa funzionare l'app offline)
-// 2. scrive un messaggio di stato sulla pagina
+// Fase 2: l'armadio.
+//  - aggiungere un capo con foto e scheda
+//  - vederli in una galleria (con filtro per categoria)
+//  - modificarli ed eliminarli
+//  - esportare / importare un backup
+// Le funzioni del database (tuttiICapi, salvaCapo, …) sono in db.js.
 
-// document.getElementById cerca nella pagina l'elemento con id="stato".
-// In Python sarebbe come: stato = pagina.trova(id="stato")
-// "const" = variabile che non verrà riassegnata (in Python non c'è, è una convenzione)
-const stato = document.getElementById("stato");
+// ---------- 1. Liste fisse (come costanti in Python) ----------
+// [ ... ] in JavaScript è un "array", l'equivalente della lista Python
+const CATEGORIE = [
+  "maglie", "top", "pantaloni", "gonne", "vestiti", "scarpe", "giacche",
+  "cappotti", "borse", "calze/collant", "sciarpe", "cappelli", "guanti",
+];
+const FANTASIE = ["tinta unita", "righe", "quadri", "fiori", "pois", "animalier", "geometrica", "altro"];
+const STRATI = ["base", "intermedio", "esterno"];
+const COLORI = ["nero", "bianco", "grigio", "beige", "marrone", "blu", "azzurro", "rosso",
+  "rosa", "verde", "giallo", "arancione", "viola", "bordeaux", "jeans", "oro", "argento"];
+const TESSUTI = ["cotone", "lana", "lino", "seta", "jeans", "pelle", "ecopelle", "poliestere",
+  "viscosa", "cashmere", "velluto", "pile", "maglia"];
+const TEXTURE = ["liscia", "a coste", "lavorata a maglia", "trapuntata", "pelosa", "lucida", "opaca", "stropicciata"];
 
-// Controllo se il browser supporta i service worker.
-// Python:  if "serviceWorker" in navigator:
-if ("serviceWorker" in navigator) {
-  // register() restituisce una "Promise": un risultato che arriverà più tardi.
-  // .then(...) = "quando è pronto, fai questo"; .catch(...) = "se va male, fai questo".
-  // In Python sarebbe simile a:
-  //   try:
-  //       registrazione = await navigator.serviceWorker.register("sw.js")
-  //       stato.testo = "..."
-  //   except Exception as errore:
-  //       ...
-  navigator.serviceWorker
-    .register("sw.js")
-    .then(() => {
-      // "() => { ... }" è una funzione senza nome, come lambda in Python
-      // (ma può contenere più righe)
-      stato.textContent = "App pronta ✓ (funziona anche offline)";
-    })
-    .catch((errore) => {
-      stato.textContent = "Service worker non attivo";
-      console.error(errore); // console.error = print() sugli errori, si vede negli strumenti sviluppatore
-    });
-} else {
-  stato.textContent = "Il browser non supporta l'uso offline";
+// I nomi dei campi del modulo che finiscono nella scheda del capo
+const CAMPI = ["categoria", "colore", "tessuto", "texture", "fantasia", "strato", "calore", "note"];
+
+// Lato massimo delle foto salvate (in pixel): foto più piccole = database più leggero
+const LATO_FOTO = 1024;
+
+// ---------- 2. Elementi della pagina ----------
+// document.getElementById("x") cerca nella pagina l'elemento con id="x"
+const el = (id) => document.getElementById(id); // scorciatoia, come: el = lambda id: ...
+
+const vistaArmadio = el("vista-armadio");
+const vistaScheda = el("vista-scheda");
+const galleria = el("galleria");
+const filtro = el("filtro-categoria");
+const form = el("form-capo");
+const inputFoto = el("input-foto");
+const anteprima = el("anteprima");
+
+// ---------- 3. Stato dell'app (variabili che cambiano) ----------
+// "let" = variabile che può essere riassegnata (a differenza di "const")
+let capoAperto = null;  // il capo che sto modificando (null = sto creando un capo nuovo; null ≈ None)
+let fotoScelta = null;  // la foto del capo nella scheda (un "Blob", cioè un file in memoria)
+let urlGalleria = [];   // indirizzi temporanei delle foto mostrate (vedi mostraArmadio)
+let urlAnteprima = null;
+
+// ---------- 4. Preparazione della pagina ----------
+
+// Aggiunge le opzioni a un <select>. Se c'è "vuota", la prima opzione è senza valore.
+function riempiSelect(select, valori, vuota) {
+  if (vuota) select.add(new Option(vuota, ""));
+  for (const v of valori) select.add(new Option(v, v)); // Option(testo visibile, valore)
 }
+
+// Aggiunge i suggerimenti a un <datalist>
+function riempiSuggerimenti(idLista, valori) {
+  const lista = el(idLista);
+  for (const v of valori) lista.append(new Option(v));
+}
+
+riempiSelect(filtro, CATEGORIE, "Tutte le categorie");
+riempiSelect(form.elements.categoria, CATEGORIE, "— scegli —");
+riempiSelect(form.elements.fantasia, FANTASIE, "—");
+riempiSelect(form.elements.strato, STRATI, "—");
+riempiSuggerimenti("lista-colori", COLORI);
+riempiSuggerimenti("lista-tessuti", TESSUTI);
+riempiSuggerimenti("lista-texture", TEXTURE);
+
+// ---------- 5. Galleria ----------
+
+// Ridisegna la galleria leggendo i capi dal database
+async function mostraArmadio() {
+  // Le foto sono file in memoria: per mostrarle in un <img> serve un indirizzo temporaneo
+  // (URL.createObjectURL). Quelli vecchi li libero, altrimenti occupano memoria.
+  urlGalleria.forEach((u) => URL.revokeObjectURL(u));
+  urlGalleria = [];
+
+  const capi = await tuttiICapi();
+  capi.sort((a, b) => b.id - a.id); // i più recenti prima (id più alto = aggiunto dopo)
+
+  // filter è come una list comprehension: [c for c in capi if c["categoria"] == scelta]
+  const scelta = filtro.value;
+  const visibili = scelta ? capi.filter((c) => c.categoria === scelta) : capi;
+
+  // `...${x}...` è una "template string", come la f-string f"...{x}..." di Python
+  el("conteggio").textContent = `${visibili.length} ${visibili.length === 1 ? "capo" : "capi"}`;
+  el("vuoto").hidden = capi.length > 0;
+
+  galleria.innerHTML = ""; // svuoto la galleria
+  for (const capo of visibili) {
+    // Creo la card: <button class="capo"><img><span>testo</span></button>
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "capo";
+
+    const img = document.createElement("img");
+    if (capo.foto) {
+      const url = URL.createObjectURL(capo.foto);
+      urlGalleria.push(url); // push = append di Python
+      img.src = url;
+    }
+    img.alt = capo.categoria;
+
+    const testo = document.createElement("span");
+    // [..].filter(Boolean) toglie i valori vuoti, join = " · ".join(...) di Python
+    testo.textContent = [capo.categoria, capo.colore].filter(Boolean).join(" · ");
+
+    card.append(img, testo);
+    card.addEventListener("click", () => apriScheda(capo)); // tocco sulla card = apri la scheda
+    galleria.append(card);
+  }
+}
+
+filtro.addEventListener("change", mostraArmadio);
+
+// ---------- 6. Scheda del capo ----------
+
+// Mostra una delle due schermate e nasconde l'altra
+function mostraVista(vista) {
+  vistaArmadio.hidden = vista !== vistaArmadio; // !== è "!=" di Python
+  vistaScheda.hidden = vista !== vistaScheda;
+  window.scrollTo(0, 0);
+}
+
+// Apre la scheda: vuota per un capo nuovo, compilata se gli passo un capo da modificare.
+// "capo = null" è un parametro con valore di default, come in Python: def apri_scheda(capo=None)
+function apriScheda(capo = null) {
+  capoAperto = capo;
+  form.reset(); // svuota tutti i campi
+
+  if (capo) {
+    // Copio i valori del capo nei campi del modulo.
+    // capo[nome] ?? "" = "capo[nome], ma se manca usa una stringa vuota"
+    for (const nome of CAMPI) form.elements[nome].value = capo[nome] ?? "";
+  }
+  fotoScelta = capo ? capo.foto : null; // "condizione ? a : b" = "a if condizione else b"
+  mostraAnteprima(fotoScelta);
+  aggiornaCalore();
+
+  el("titolo-scheda").textContent = capo ? "Modifica capo" : "Nuovo capo";
+  el("btn-elimina").hidden = !capo; // ! = not
+  mostraVista(vistaScheda);
+}
+
+function mostraAnteprima(foto) {
+  if (urlAnteprima) URL.revokeObjectURL(urlAnteprima);
+  urlAnteprima = foto ? URL.createObjectURL(foto) : null;
+  anteprima.src = urlAnteprima || "";
+  anteprima.hidden = !foto;
+  el("testo-foto").hidden = !!foto; // !!x = bool(x)
+}
+
+// Il numero accanto allo slider del calore
+function aggiornaCalore() {
+  el("valore-calore").textContent = form.elements.calore.value;
+}
+form.elements.calore.addEventListener("input", aggiornaCalore);
+
+// Rimpicciolisce la foto (al massimo LATO_FOTO pixel per lato) prima di salvarla.
+// Le PNG restano PNG, così le foto scontornate con "Copia soggetto" non perdono la trasparenza.
+async function ridimensionaFoto(file) {
+  // 1. carico il file in un'immagine
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  img.src = url;
+  await img.decode(); // aspetta che l'immagine sia caricata
+  URL.revokeObjectURL(url);
+
+  // 2. la disegno più piccola su un "canvas" (una tela su cui si può disegnare)
+  const scala = Math.min(1, LATO_FOTO / Math.max(img.naturalWidth, img.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(img.naturalWidth * scala);
+  canvas.height = Math.round(img.naturalHeight * scala);
+  canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+
+  // 3. trasformo il disegno di nuovo in un file (JPEG qualità 85%, oppure PNG)
+  const tipo = file.type === "image/png" ? "image/png" : "image/jpeg";
+  return new Promise((resolve) => canvas.toBlob(resolve, tipo, 0.85));
+}
+
+// Quando scelgo una foto dalla fotocamera o dalla galleria
+inputFoto.addEventListener("change", async () => {
+  const file = inputFoto.files[0]; // il primo (e unico) file scelto
+  if (!file) return;
+  try {
+    fotoScelta = await ridimensionaFoto(file);
+    mostraAnteprima(fotoScelta);
+  } catch (errore) {
+    console.error(errore);
+    alert("Non riesco a leggere questa foto. Prova con un'altra.");
+  }
+});
+
+// Salvataggio: "submit" succede quando premo il bottone "Salva" del modulo
+form.addEventListener("submit", async (evento) => {
+  evento.preventDefault(); // senza questo il browser ricaricherebbe la pagina
+
+  if (!fotoScelta) {
+    alert("Aggiungi una foto del capo.");
+    return;
+  }
+
+  // Costruisco il capo: { chiave: valore } è come un dizionario Python
+  const capo = { foto: fotoScelta };
+  for (const nome of CAMPI) capo[nome] = form.elements[nome].value.trim();
+  capo.calore = Number(capo.calore); // dallo slider arriva il testo "3": lo trasformo in numero, come int("3")
+
+  if (capoAperto) {
+    capo.id = capoAperto.id;           // stesso id = sovrascrivo il capo esistente
+    capo.aggiunto = capoAperto.aggiunto;
+  } else {
+    capo.aggiunto = new Date().toISOString(); // data di inserimento, es. "2026-12-07T10:30:00Z"
+  }
+
+  await salvaCapo(capo);
+  await mostraArmadio();
+  mostraVista(vistaArmadio);
+});
+
+el("btn-annulla").addEventListener("click", () => mostraVista(vistaArmadio));
+
+el("btn-elimina").addEventListener("click", async () => {
+  // confirm mostra una finestra con OK / Annulla e restituisce true / false
+  if (!confirm("Eliminare questo capo? Non si può annullare.")) return;
+  await eliminaCapo(capoAperto.id);
+  await mostraArmadio();
+  mostraVista(vistaArmadio);
+});
+
+el("btn-aggiungi").addEventListener("click", () => apriScheda());
+
+// ---------- 7. Backup ----------
+// Il backup è un file JSON con tutti i capi. Le foto dentro un JSON devono diventare testo:
+// uso il formato "data URL" (data:image/jpeg;base64,....), cioè la foto scritta in base64.
+
+// Foto (Blob) -> testo base64
+function fotoInTesto(blob) {
+  return new Promise((resolve, reject) => {
+    const lettore = new FileReader();
+    lettore.onload = () => resolve(lettore.result);
+    lettore.onerror = () => reject(lettore.error);
+    lettore.readAsDataURL(blob);
+  });
+}
+
+// Testo base64 -> foto (Blob)
+async function testoInFoto(testo) {
+  const risposta = await fetch(testo);
+  return risposta.blob();
+}
+
+el("btn-esporta").addEventListener("click", async () => {
+  const capi = await tuttiICapi();
+  if (capi.length === 0) {
+    alert("L'armadio è vuoto: non c'è niente da esportare.");
+    return;
+  }
+
+  const capiTesto = [];
+  for (const capo of capi) {
+    // { ...capo, foto: x } = copia del capo con la foto sostituita.
+    // In Python: {**capo, "foto": x}
+    capiTesto.push({ ...capo, foto: capo.foto ? await fotoInTesto(capo.foto) : null });
+  }
+  const backup = { app: "armadio", versione: 1, data: new Date().toISOString(), capi: capiTesto };
+
+  const giorno = new Date().toISOString().slice(0, 10); // "2026-12-07" (slice = [0:10] di Python)
+  const file = new File([JSON.stringify(backup)], `armadio-backup-${giorno}.json`, { type: "application/json" });
+
+  // Sul telefono uso il menu "Condividi" (da lì: "Salva su File", invia a te stessa…).
+  // Sul computer scarico il file normalmente.
+  const suTelefono = navigator.maxTouchPoints > 0;
+  if (suTelefono && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+    } catch (errore) {
+      // Se chiudo il menu senza scegliere, arriva un errore "AbortError": lo ignoro
+      if (errore.name !== "AbortError") alert("Esportazione non riuscita: " + errore.message);
+    }
+  } else {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+});
+
+// "Importa backup" apre la scelta del file (l'input nascosto)
+el("btn-importa").addEventListener("click", () => el("input-backup").click());
+
+el("input-backup").addEventListener("change", async (evento) => {
+  const file = evento.target.files[0];
+  evento.target.value = ""; // così posso riscegliere lo stesso file in futuro
+  if (!file) return;
+
+  try {
+    const backup = JSON.parse(await file.text()); // JSON.parse = json.loads di Python
+    if (backup.app !== "armadio" || !Array.isArray(backup.capi)) {
+      alert("Questo file non è un backup dell'Armadio.");
+      return;
+    }
+    const conferma = confirm(
+      `Il backup contiene ${backup.capi.length} capi.\n` +
+      "L'armadio attuale verrà SOSTITUITO. Continuare?"
+    );
+    if (!conferma) return;
+
+    const capi = [];
+    for (const capo of backup.capi) {
+      capi.push({ ...capo, foto: capo.foto ? await testoInFoto(capo.foto) : null });
+    }
+    await sostituisciTuttiICapi(capi);
+    filtro.value = "";
+    await mostraArmadio();
+    alert("Backup importato ✓");
+  } catch (errore) {
+    console.error(errore);
+    alert("Importazione non riuscita: il file sembra danneggiato.");
+  }
+});
+
+// ---------- 8. Avvio ----------
+
+// Chiedo al browser di non cancellare mai i dati dell'app per fare spazio
+// (se non lo permette, pazienza: per questo c'è il backup)
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
+// Registro il service worker (il file che fa funzionare l'app offline, vedi sw.js)
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch((errore) => console.error(errore));
+}
+
+mostraArmadio();
