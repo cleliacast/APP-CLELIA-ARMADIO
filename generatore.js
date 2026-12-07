@@ -78,7 +78,9 @@ function lookACaso(gruppi, fissi, freddo, aStrati) {
     // (look.push(...lista) = look.extend(lista) di Python)
     const sopraInMente = gruppi.sopra.filter((c) => fissi.has(c.id));
     if (sopraInMente.length) look.push(...sopraInMente);
-    else if (aStrati) {
+    // Con "sì" provo gli strati nel 70% dei look; nel restante 30% un capo qualunque da solo
+    // (anche un maglione intermedio senza niente sotto), così il punteggio sceglie tra le due cose.
+    else if (aStrati && conProbabilita(0.7)) {
       // A strati: sotto un capo di strato base (se non ne ho, uno qualunque),
       // e nel 60% dei look sopra uno di strato intermedio. Le regole poi premiano
       // i look col calore giusto: se fa caldo vinceranno quelli con un capo solo.
