@@ -960,4 +960,24 @@ async function completaPalette() {
   if (aggiornati > 0) await mostraArmadio(); // ridisegno per far comparire i pallini
 }
 
-mostraArmadio().then(completaPalette); // .then(f) = "quando hai finito, chiama f"
+// I capi con il colore scritto in modo "storto" ("Nero", "Grigio scuro"…): li sistemo una volta
+// con pulisciColore (stile.js), così menu e regole li riconoscono.
+async function sistemaColori() {
+  const capi = await tuttiICapi();
+  let aggiornati = 0;
+  for (const capo of capi) {
+    const [colore, tonalita] = pulisciColore(capo.colore, capo.tonalita);
+    const [colore2, tonalita2] = pulisciColore(capo.colore2, capo.tonalita2);
+    // Salvo solo se è cambiato qualcosa ((x || "") tratta null e undefined come stringa vuota)
+    if (colore !== (capo.colore || "") || tonalita !== (capo.tonalita || "") ||
+        colore2 !== (capo.colore2 || "") || tonalita2 !== (capo.tonalita2 || "")) {
+      Object.assign(capo, { colore, tonalita, colore2, tonalita2 }); // = capo.update({...}) di Python
+      await salvaCapo(capo);
+      aggiornati++;
+    }
+  }
+  if (aggiornati > 0) await mostraArmadio();
+}
+
+// .then(f) = "quando hai finito, chiama f": prima la galleria, poi le sistemazioni in silenzio
+mostraArmadio().then(sistemaColori).then(completaPalette);

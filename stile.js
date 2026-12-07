@@ -147,11 +147,29 @@ function regolaCompletezza(capi) {
 
 // ---------- Regola 2: colori ----------
 
+// Sistema il nome di un colore scritto in modo "storto", così le regole lo riconoscono:
+//   "Nero" -> "nero";  "Grigio scuro" (tonalità dentro il nome) -> "grigio" + tonalità "scuro";
+//   " " (solo spazi) -> "" (nessun colore).
+// Restituisce [nome, tono], come una tupla Python. Il tono già scelto nella scheda ha la precedenza.
+const TONI = ["chiaro", "medio", "scuro"];
+function pulisciColore(nome, tono) {
+  let n = (nome || "").trim().toLowerCase(); // trim = strip() di Python
+  let t = (tono || "").trim().toLowerCase();
+  const parole = n.split(" "); // split = split() di Python
+  const ultima = parole[parole.length - 1]; // in JavaScript niente parole[-1]
+  if (parole.length > 1 && TONI.includes(ultima)) {
+    n = parole.slice(0, -1).join(" "); // " ".join(parole[:-1])
+    if (!t) t = ultima;
+  }
+  return [n, t];
+}
+
 // Tutti i colori del look: [{nome, tono, hex}, …] (colore principale e secondo colore di ogni capo)
 function coloriDelLook(capi) {
   const colori = [];
   for (const c of capi) {
-    for (const [nome, tono] of [[c.colore, c.tonalita], [c.colore2, c.tonalita2]]) {
+    for (const coppia of [[c.colore, c.tonalita], [c.colore2, c.tonalita2]]) {
+      const [nome, tono] = pulisciColore(...coppia); // ...coppia = *coppia di Python
       if (!nome) continue;
       // La sfumatura vera viene dalla palette della foto; se non c'è, uso quella di riferimento
       const daFoto = (c.palette || []).find((p) => p.nome === nome); // find = next((p for p in ...), None)
