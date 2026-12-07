@@ -75,6 +75,13 @@
         <input id="input-foto" type="file" accept="image/*" hidden>
       </label>
 
+      <!-- Colori trovati nella foto (Fase 4): app.js mette qui un pallino per ogni colore.
+           Toccando un pallino, quel colore va nel menu "Colore". -->
+      <div id="colori-trovati" class="colori-trovati" hidden>
+        <span>🎨 Colori trovati:</span>
+        <div id="pallini-colori" class="pallini"></div>
+      </div>
+
       <label>Categoria *
         <select name="categoria" required></select>
       </label>
@@ -124,8 +131,9 @@
   </main>
 
   <!-- Gli script vanno in fondo: così quando partono, la pagina HTML è già stata creata.
-       db.js prima di app.js, perché app.js usa le sue funzioni. -->
+       db.js e colore.js prima di app.js, perché app.js usa le loro funzioni. -->
   <script src="db.js"></script>
+  <script src="colore.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

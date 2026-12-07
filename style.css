@@ -265,3 +265,34 @@ input[type="range"] {
   width: 100%;
   accent-color: var(--colore-principale);
 }
+
+/* ---------- Colori trovati (Fase 4) ---------- */
+/* Il pallino colorato: un cerchio con il colore trovato nella foto */
+.pallino {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.2); /* bordo leggero, così si vede anche il bianco */
+  vertical-align: -2px;
+}
+.colori-trovati {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.pallini {
+  display: flex;
+  flex-wrap: wrap; /* se non stanno in una riga, vanno a capo */
+  gap: 8px;
+}
+.colore-trovato {
+  padding: 6px 12px;
+  border: 1px solid #d9c5c7;
+  border-radius: 999px; /* bottone a forma di "pillola" */
+  background: var(--card);
+  font-size: 0.9rem;
+}

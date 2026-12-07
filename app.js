@@ -7,7 +7,12 @@
 // Fase 3: la lavatrice.
 //  - ogni capo ha il campo inLavatrice (true / false, cioè True / False di Python)
 //  - bottone 🧺 sulle card, filtro "in lavatrice", bottone "Bucato fatto"
-// Le funzioni del database (tuttiICapi, salvaCapo, …) sono in db.js.
+// Fase 4: il colore automatico.
+//  - quando scelgo la foto, colore.js trova i colori principali con k-means
+//  - il primo viene proposto nel menu "Colore", gli altri si vedono come pallini
+//  - ogni capo salva la sua "palette": [{nome, hex, quota}, …] (servirà per le regole di stile)
+// Le funzioni del database (tuttiICapi, salvaCapo, …) sono in db.js,
+// quelle del colore (analizzaColori) in colore.js.
 
 // ---------- 1. Liste fisse (come costanti in Python) ----------
 // [ ... ] in JavaScript è un "array", l'equivalente della lista Python
@@ -55,6 +60,8 @@ let capoAperto = null;  // il capo che sto modificando (null = sto creando un ca
 let fotoScelta = null;  // la foto del capo nella scheda (un "Blob", cioè un file in memoria)
 let urlGalleria = [];   // indirizzi temporanei delle foto mostrate (vedi mostraArmadio)
 let urlAnteprima = null;
+let paletteScelta = [];       // i colori trovati nella foto della scheda aperta
+let coloreAutomatico = false; // true = il colore nel menu l'ha messo l'app (posso cambiarlo io)
 
 // ---------- 4. Preparazione della pagina ----------
 
@@ -153,6 +160,13 @@ async function mostraArmadio() {
     const testo = document.createElement("span");
     // [..].filter(Boolean) toglie i valori vuoti, join = " · ".join(...) di Python
     testo.textContent = [capo.categoria, capo.colore].filter(Boolean).join(" · ");
+    // Pallino col colore principale trovato nella foto (se il capo ha una palette)
+    if (capo.palette && capo.palette.length) {
+      const pallino = document.createElement("i");
+      pallino.className = "pallino";
+      pallino.style.background = capo.palette[0].hex;
+      testo.prepend(pallino); // prepend = mette all'inizio (append mette in fondo)
+    }
 
     apri.append(img, testo);
     apri.addEventListener("click", () => apriScheda(capo)); // tocco sulla card = apri la scheda
@@ -222,6 +236,12 @@ function apriScheda(capo = null) {
   }
   fotoScelta = capo ? capo.foto : null; // "condizione ? a : b" = "a if condizione else b"
   mostraAnteprima(fotoScelta);
+  // capo?.palette = "capo.palette, ma se capo è null dai undefined" (niente errore)
+  paletteScelta = capo?.palette ?? [];
+  coloreAutomatico = false;
+  mostraColoriTrovati();
+  // Capo salvato prima della Fase 4: calcolo ora i colori (senza cambiare il colore già scelto)
+  if (capo && capo.foto && !capo.palette) trovaColori(capo.foto, false);
   aggiornaCalore();
   aggiornaCampiCategoria();
 
@@ -288,10 +308,57 @@ inputFoto.addEventListener("change", async () => {
   try {
     fotoScelta = await ridimensionaFoto(file);
     mostraAnteprima(fotoScelta);
+    await trovaColori(fotoScelta, true); // true = proponi anche il nome del colore nel menu
   } catch (errore) {
     console.error(errore);
     alert("Non riesco a leggere questa foto. Prova con un'altra.");
   }
+});
+
+// Analizza la foto con k-means (colore.js) e mostra i colori trovati.
+// Se "proponi" è true e il menu Colore è vuoto (o l'aveva riempito l'app), ci mette il colore principale.
+async function trovaColori(foto, proponi) {
+  try {
+    paletteScelta = await analizzaColori(foto);
+  } catch (errore) {
+    console.error(errore);
+    paletteScelta = [];
+  }
+  mostraColoriTrovati();
+
+  const menu = form.elements.colore;
+  if (proponi && paletteScelta.length > 0 && (!menu.value || coloreAutomatico)) {
+    menu.value = paletteScelta[0].nome;
+    coloreAutomatico = true;
+  }
+}
+
+// Disegna un pallino per ogni colore trovato, con nome e percentuale
+function mostraColoriTrovati() {
+  const contenitore = el("pallini-colori");
+  contenitore.innerHTML = "";
+  el("colori-trovati").hidden = paletteScelta.length === 0;
+
+  for (const c of paletteScelta) {
+    const bottone = document.createElement("button");
+    bottone.type = "button";
+    bottone.className = "colore-trovato";
+    const pallino = document.createElement("i");
+    pallino.className = "pallino";
+    pallino.style.background = c.hex;
+    bottone.append(pallino, `${c.nome} ${c.quota}%`);
+    // Tocco sul pallino = scelgo io quel colore
+    bottone.addEventListener("click", () => {
+      form.elements.colore.value = c.nome;
+      coloreAutomatico = false;
+    });
+    contenitore.append(bottone);
+  }
+}
+
+// Se cambio il colore a mano dal menu, l'app non lo sovrascrive più
+form.elements.colore.addEventListener("change", () => {
+  coloreAutomatico = false;
 });
 
 // Salvataggio: "submit" succede quando premo il bottone "Salva" del modulo
@@ -308,6 +375,7 @@ form.addEventListener("submit", async (evento) => {
   for (const nome of CAMPI) capo[nome] = form.elements[nome].value.trim();
   capo.calore = Number(capo.calore); // dallo slider arriva il testo "3": lo trasformo in numero, come int("3")
   capo.inLavatrice = form.elements.inLavatrice.checked;
+  capo.palette = paletteScelta;
   // I campi nascosti non contano: niente strato, e calore 0 (una borsa non scalda)
   if (el("campo-strato").hidden) capo.strato = "";
   if (el("campo-calore").hidden) capo.calore = 0;
@@ -438,4 +506,22 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch((errore) => console.error(errore));
 }
 
-mostraArmadio();
+// I capi salvati prima della Fase 4 non hanno la palette: la calcolo una volta sola, in silenzio.
+// Il nome del colore scelto da me non viene toccato.
+async function completaPalette() {
+  const capi = await tuttiICapi();
+  let aggiornati = 0;
+  for (const capo of capi) {
+    if (capo.palette || !capo.foto) continue;
+    try {
+      capo.palette = await analizzaColori(capo.foto);
+      await salvaCapo(capo);
+      aggiornati++;
+    } catch (errore) {
+      console.error(errore);
+    }
+  }
+  if (aggiornati > 0) await mostraArmadio(); // ridisegno per far comparire i pallini
+}
+
+mostraArmadio().then(completaPalette); // .then(f) = "quando hai finito, chiama f"
