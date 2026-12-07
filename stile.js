@@ -6,6 +6,7 @@
 //  3. fantasie: al massimo una fantasia per look
 //  4. calore: la somma del calore dei capi è vicina al calore che serve oggi?
 //  5. occasione: ogni capo va bene per l'occasione scelta? (es. niente tacchi all'università)
+//  6. umore e 7. copertura (Fase 6): contano solo se nelle domande ho chiesto qualcosa
 // Il punteggio finale è la media pesata di colori, fantasie e calore,
 // moltiplicata per completezza e occasione (un look senza scarpe, o con i tacchi in uni, vale meno).
 // Usa hexInRgb, rgbInLab e COLORI_RIFERIMENTO di colore.js (va caricato prima).
@@ -48,8 +49,29 @@ const COPPIE_DIFFICILI = [
 // Per aggiungerne una basta scriverla qui.
 const OCCASIONI = ["tutti i giorni", "università", "sabato sera"];
 
+// "Come ti senti" (Fase 6): dizionario testo del menu -> cosa vuol dire per le regole.
+// null = nessuna richiesta particolare (la regola non conta).
+const UMORI = {
+  "come sempre": null,
+  "allegra: voglio colore": "colore",
+  "tranquilla: colori calmi": "calmi",
+  "stanca: voglio stare comoda": "comoda",
+};
+// Capi poco comodi per le giornate "stanca" (cambiala come preferisci)
+const CAPI_SCOMODI = ["camicie", "gonne", "vestiti"];
+
+// "Quanto vuoi essere coperta" (Fase 6): testo del menu -> copertura accettata [minimo, massimo].
+// La copertura va da 0 (top + pantaloncini) a 6 (maniche lunghe + pantaloni), vedi regolaCopertura.
+const COPERTURE = {
+  "come capita": null,
+  "poco (spalle e gambe libere)": [0, 2],
+  "a metà": [2, 4],
+  "tanto (maniche lunghe, gambe coperte)": [5, 6],
+};
+
 // Pesi delle regole nella media finale. Per "sabato sera" il calore pesa meno.
-const PESI = { colori: 40, fantasie: 20, calore: 40 };
+// umore e copertura contano solo se nelle domande ho chiesto qualcosa.
+const PESI = { colori: 40, fantasie: 20, calore: 40, umore: 20, copertura: 30 };
 const PESO_CALORE_SERA = 10;
 
 // Freddo proposto per ogni mese (1 = caldissimo, 10 = gelo), da gennaio a dicembre.
@@ -259,8 +281,59 @@ function regolaOccasione(capi, occasione) {
   };
 }
 
+// ---------- Regola 6: umore ("come ti senti", Fase 6) ----------
+// Restituisce null se non ho chiesto niente di particolare (la regola non entra nella media)
+function regolaUmore(capi, umore) {
+  const richiesta = UMORI[umore]; // undefined se umore manca (es. dalla schermata Prova un look)
+  if (!richiesta) return null;
+
+  if (richiesta === "comoda") {
+    const scomodi = capi.filter((c) => CAPI_SCOMODI.includes(c.categoria));
+    return {
+      nome: "Umore",
+      voto: Math.max(0, 100 - 35 * scomodi.length),
+      motivi: [scomodi.length ? `poco comodi: ${scomodi.map(nomeCapo).join(", ")}` : "look comodo"],
+    };
+  }
+  // "colore" e "calmi": conto i colori vivaci diversi del look (come nella regola dei colori)
+  const vivaci = new Set(coloriDelLook(capi).filter((c) => !eNeutro(c)).map((c) => c.nome)).size;
+  // [a, b, c][Math.min(vivaci, 2)] = prendo il voto per 0, 1, 2 o più colori vivaci
+  const voto = richiesta === "colore" ? [40, 80, 100][Math.min(vivaci, 2)] : [100, 70, 30][Math.min(vivaci, 2)];
+  return { nome: "Umore", voto, motivi: [`${vivaci} colori vivaci, volevi: ${umore}`] };
+}
+
+// ---------- Regola 7: copertura ("quanto vuoi essere coperta", Fase 6) ----------
+// Braccia: 0 senza maniche … 3 maniche lunghe. Gambe: 0 pantaloncini, 1 gonna/vestito, 3 pantaloni
+// (+1 con calze/collant). Le gonne lunghe per ora contano come le altre.
+const COPRE_MANICHE = { "senza maniche": 0, corte: 1, "tre quarti": 2, lunghe: 3 };
+// Maniche usate se nella scheda non sono scritte
+const MANICHE_DI_SOLITO = { top: 0, maglie: 1, polo: 1, vestiti: 1, camicie: 3, felpe: 3, maglioni: 3, giacche: 3, cappotti: 3 };
+const COPRE_GAMBE = { pantaloncini: 0, gonne: 1, vestiti: 1, pantaloni: 3 };
+
+function regolaCopertura(capi, scelta) {
+  const intervallo = COPERTURE[scelta];
+  if (!intervallo) return null;
+  const [minimo, massimo] = intervallo; // come minimo, massimo = intervallo in Python
+
+  // "x in dizionario" funziona come in Python. Math.max(0, ...lista) = max([0] + lista)
+  const braccia = Math.max(0, ...capi
+    .filter((c) => c.categoria in MANICHE_DI_SOLITO)
+    .map((c) => COPRE_MANICHE[c.maniche] ?? MANICHE_DI_SOLITO[c.categoria]));
+  let gambe = Math.max(0, ...capi.filter((c) => c.categoria in COPRE_GAMBE).map((c) => COPRE_GAMBE[c.categoria]));
+  if (capi.some((c) => c.categoria === "calze/collant")) gambe = Math.min(3, gambe + 1);
+
+  const totale = braccia + gambe;
+  // Quanto sono fuori dall'intervallo voluto (0 = dentro)
+  const fuori = totale < minimo ? minimo - totale : totale > massimo ? totale - massimo : 0;
+  let motivo = `copertura ${totale}/6 (braccia ${braccia}/3, gambe ${gambe}/3)`;
+  if (totale < minimo) motivo += ": più scoperta di come volevi";
+  else if (totale > massimo) motivo += ": più coperta di come volevi";
+  else motivo += ": come volevi";
+  return { nome: "Copertura", voto: Math.max(0, 100 - 30 * fuori), motivi: [motivo] };
+}
+
 // ---------- Il punteggio finale ----------
-// contesto = { freddo: 1–10, occasione: "sabato sera" | … }
+// contesto = { freddo: 1–10, occasione: "sabato sera" | …, umore (facoltativo), copertura (facoltativo) }
 // Restituisce { punteggio, regole: [{nome, voto, motivi}], consigli: [...], avvisi: [...] }
 function valutaLook(capi, contesto) {
   const completezza = regolaCompletezza(capi);
@@ -268,12 +341,17 @@ function valutaLook(capi, contesto) {
   const fantasie = regolaFantasie(capi);
   const calore = regolaCalore(capi, contesto.freddo);
   const occasione = regolaOccasione(capi, contesto.occasione);
+  const umore = regolaUmore(capi, contesto.umore);             // null se non richiesto
+  const copertura = regolaCopertura(capi, contesto.copertura); // null se non richiesto
 
-  // Media pesata: (40*colori + 20*fantasie + 40*calore) / 100
+  // Media pesata: coppie [regola, peso]; es. (40*colori + 20*fantasie + 40*calore) / 100
   const pesoCalore = contesto.occasione === "sabato sera" ? PESO_CALORE_SERA : PESI.calore;
+  const pesate = [[colori, PESI.colori], [fantasie, PESI.fantasie], [calore, pesoCalore]];
+  if (umore) pesate.push([umore, PESI.umore]);
+  if (copertura) pesate.push([copertura, PESI.copertura]);
+  // reduce come sum(): sum(r.voto * p for r, p in pesate) / sum(p for r, p in pesate)
   const media =
-    (PESI.colori * colori.voto + PESI.fantasie * fantasie.voto + pesoCalore * calore.voto) /
-    (PESI.colori + PESI.fantasie + pesoCalore);
+    pesate.reduce((s, [r, p]) => s + r.voto * p, 0) / pesate.reduce((s, [, p]) => s + p, 0);
   // Completezza e occasione non sono nella media: moltiplicano.
   // Un look bellissimo ma con i tacchi all'università deve scendere molto.
   const punteggio = Math.round((media * completezza.voto * occasione.voto) / 10000);
@@ -282,12 +360,18 @@ function valutaLook(capi, contesto) {
   const consigli = [];
   const haEsterno = capi.some((c) => (c.strato || STRATO_DI_SOLITO[c.categoria]) === "esterno");
   const scarto = calore.totale - calore.obiettivo;
-  if (scarto < -2) consigli.push(haEsterno ? "Aggiungi uno strato sotto, o una sciarpa" : "Ricordati la giacca!");
+  const haSciarpa = capi.some((c) => c.categoria === "sciarpe");
+  if (scarto < -2) {
+    if (!haEsterno) consigli.push("Ricordati la giacca!");
+    else consigli.push(haSciarpa ? "Aggiungi uno strato sotto" : "Aggiungi uno strato sotto, o una sciarpa");
+  }
   if (scarto > 2) consigli.push("Togli uno strato: potresti avere caldo");
-  if (contesto.freddo >= 7 && !capi.some((c) => c.categoria === "sciarpe")) consigli.push("Fa freddo: una sciarpa?");
+  if (contesto.freddo >= 7 && !haSciarpa && scarto >= -2) consigli.push("Fa freddo: una sciarpa?");
 
   // Avvisi: capi in lavatrice (il look si può fare, ma vanno lavati in tempo)
   const avvisi = capi.filter((c) => c.inLavatrice).map((c) => `Attenta, lava in tempo: ${nomeCapo(c)}`);
 
-  return { punteggio, regole: [completezza, occasione, colori, fantasie, calore], consigli, avvisi };
+  // filter(Boolean) toglie le regole null (umore e copertura non richiesti)
+  const regole = [completezza, occasione, colori, fantasie, calore, umore, copertura].filter(Boolean);
+  return { punteggio, regole, consigli, avvisi };
 }

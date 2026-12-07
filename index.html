@@ -41,8 +41,10 @@
       <button id="btn-bucato-fatto" class="bottone" type="button">Bucato fatto ✓</button>
     </div>
 
+    <!-- Fase 6: l'app propone i look da sola -->
+    <button id="btn-genera" class="bottone bottone-largo" type="button">👗 Proponimi dei look</button>
     <!-- Fase 5: apre la schermata dove scelgo io i capi e l'app dà il punteggio -->
-    <button id="btn-prova-look" class="bottone bottone-largo" type="button">✨ Prova un look</button>
+    <button id="btn-prova-look" class="bottone secondario bottone-largo" type="button">✨ Prova un look a mano</button>
 
     <p id="vuoto" class="vuoto" hidden>
       Il tuo armadio è vuoto.<br>Tocca <b>+</b> per aggiungere il primo capo.
@@ -185,11 +187,56 @@
     </div>
   </main>
 
+  <!-- ===== Schermata 4: proponimi dei look (Fase 6) ===== -->
+  <!-- Rispondo alle domande, l'app costruisce i look con generatore.js -->
+  <main id="vista-genera" hidden>
+    <h2>Proponimi dei look</h2>
+
+    <div class="domande">
+      <!-- Le opzioni dei menu le aggiunge app.js dalle liste di stile.js -->
+      <label>Come ti senti?
+        <select id="gen-umore"></select>
+      </label>
+      <label>Occasione
+        <select id="gen-occasione"></select>
+      </label>
+      <label>Quanto vuoi essere coperta?
+        <select id="gen-copertura"></select>
+      </label>
+      <label>Quanto freddo senti oggi: <output id="gen-valore-freddo">5</output> / 10
+        <input id="gen-freddo" type="range" min="1" max="10" step="1">
+      </label>
+    </div>
+
+    <!-- <details> è un riquadro che si apre e si chiude toccando il titolo (<summary>) -->
+    <details class="in-mente">
+      <summary>Hai già in mente un capo? <span id="gen-quanti-fissi"></span></summary>
+      <p class="aiuto">Tocca i capi che vuoi mettere per forza (facoltativo).</p>
+      <div id="gen-scelta-fissi" class="galleria piccola"></div>
+    </details>
+
+    <button id="btn-proponi" class="bottone bottone-largo" type="button">✨ Proponi look</button>
+
+    <!-- Qui app.js mette i look proposti; "Altri look" ne aggiunge sotto senza togliere i primi -->
+    <div id="gen-risultati" class="lista-look"></div>
+    <button id="btn-altri-look" class="bottone secondario bottone-largo" type="button" hidden>🔄 Altri look</button>
+
+    <section class="preferiti">
+      <h2>⭐ Look preferiti</h2>
+      <div id="lista-preferiti" class="lista-look"></div>
+    </section>
+
+    <div class="riga-bottoni fondo">
+      <button id="btn-chiudi-genera" class="bottone" type="button">Torna all'armadio</button>
+    </div>
+  </main>
+
   <!-- Gli script vanno in fondo: così quando partono, la pagina HTML è già stata creata.
-       db.js, colore.js e stile.js prima di app.js, perché app.js usa le loro funzioni. -->
+       db.js, colore.js, stile.js e generatore.js prima di app.js, perché app.js usa le loro funzioni. -->
   <script src="db.js"></script>
   <script src="colore.js"></script>
   <script src="stile.js"></script>
+  <script src="generatore.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

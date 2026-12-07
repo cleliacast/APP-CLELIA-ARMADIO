@@ -13,6 +13,9 @@
 //  - ogni capo salva la sua "palette": [{nome, hex, quota}, …] (servirà per le regole di stile)
 // Fase 5: le regole di stile.
 //  - schermata "Prova un look": scelgo i capi, l'app dà il punteggio e spiega perché
+// Fase 6: il generatore di outfit.
+//  - schermata "Proponimi dei look": domande, look proposti (generaLook in generatore.js),
+//    "Altri look" e look preferiti ⭐ (salvati in localStorage e nel backup)
 // Le funzioni del database (tuttiICapi, salvaCapo, …) sono in db.js,
 // quelle del colore (analizzaColori) in colore.js, quelle dello stile (valutaLook) in stile.js.
 
@@ -61,6 +64,7 @@ const el = (id) => document.getElementById(id); // scorciatoia, come: el = lambd
 const vistaArmadio = el("vista-armadio");
 const vistaScheda = el("vista-scheda");
 const vistaLook = el("vista-look");
+const vistaGenera = el("vista-genera");
 const galleria = el("galleria");
 const filtro = el("filtro-categoria");
 const form = el("form-capo");
@@ -255,9 +259,9 @@ filtro.addEventListener("change", mostraArmadio);
 
 // ---------- 6. Scheda del capo ----------
 
-// Mostra una delle tre schermate e nasconde le altre
+// Mostra una delle schermate e nasconde le altre
 function mostraVista(vista) {
-  for (const v of [vistaArmadio, vistaScheda, vistaLook]) {
+  for (const v of [vistaArmadio, vistaScheda, vistaLook, vistaGenera]) {
     v.hidden = v !== vista; // !== è "!=" di Python
   }
   window.scrollTo(0, 0);
@@ -512,36 +516,52 @@ el("btn-prova-look").addEventListener("click", async () => {
   mostraVista(vistaLook);
 });
 
-// La griglia dei capi da toccare
-function disegnaSceltaCapi() {
-  urlLook.forEach((u) => URL.revokeObjectURL(u));
-  urlLook = [];
-  const griglia = el("scelta-capi");
-  griglia.innerHTML = "";
+// Libera gli indirizzi temporanei delle foto di una lista e la svuota (lista.length = 0 = lista.clear())
+function liberaUrl(lista) {
+  lista.forEach((u) => URL.revokeObjectURL(u));
+  lista.length = 0;
+}
 
-  for (const capo of capiLook) {
+// Indirizzo temporaneo della foto di un capo, ricordato in "lista" per poterlo liberare dopo
+function urlFoto(capo, lista) {
+  if (!capo.foto) return "";
+  const url = URL.createObjectURL(capo.foto);
+  lista.push(url);
+  return url;
+}
+
+// Disegna una griglia di capi da toccare (la usano "Prova un look" e "Hai già in mente un capo?").
+//  scelti: Set degli id scelti (il tocco lo modifica)
+//  urls: lista dove ricordare gli indirizzi delle foto
+//  dopoIlTocco: funzione da chiamare dopo ogni tocco
+function disegnaScelta(griglia, capi, scelti, urls, dopoIlTocco) {
+  griglia.innerHTML = "";
+  for (const capo of capi) {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "capo apri";
+    // classList.toggle(nome, condizione): mette la classe se la condizione è vera, la toglie se è falsa
+    card.classList.toggle("scelto", scelti.has(capo.id));
     const img = document.createElement("img");
-    if (capo.foto) {
-      const url = URL.createObjectURL(capo.foto);
-      urlLook.push(url);
-      img.src = url;
-    }
+    img.src = urlFoto(capo, urls);
     img.alt = capo.categoria;
     card.append(img, testoCard(capo));
 
-    // Tocco = aggiungo o tolgo il capo dal look
+    // Tocco = aggiungo o tolgo il capo
     card.addEventListener("click", () => {
-      if (sceltiLook.has(capo.id)) sceltiLook.delete(capo.id); // has = "in" di Python
-      else sceltiLook.add(capo.id);
-      // classList.toggle(nome, condizione): mette la classe se la condizione è vera, la toglie se è falsa
-      card.classList.toggle("scelto", sceltiLook.has(capo.id));
-      aggiornaPunteggio();
+      if (scelti.has(capo.id)) scelti.delete(capo.id); // has = "in" di Python
+      else scelti.add(capo.id);
+      card.classList.toggle("scelto", scelti.has(capo.id));
+      dopoIlTocco();
     });
     griglia.append(card);
   }
+}
+
+// La griglia dei capi da toccare per "Prova un look"
+function disegnaSceltaCapi() {
+  liberaUrl(urlLook);
+  disegnaScelta(el("scelta-capi"), capiLook, sceltiLook, urlLook, aggiornaPunteggio);
 }
 
 // Ricalcola il punteggio e lo mostra
@@ -561,14 +581,19 @@ function aggiornaPunteggio() {
   // Costruisco l'HTML del risultato come testo. Per sicurezza i testi passano da "pulisci",
   // che impedisce a una nota o a un colore scritto a mano di diventare codice HTML.
   let html = `<div class="punteggio">${esito.punteggio}%</div>`;
-  html += "<ul class='regole'>";
-  for (const r of esito.regole) {
-    html += `<li><b>${r.nome}: ${r.voto}/100</b> — ${r.motivi.map(pulisci).join("; ")}</li>`;
-  }
-  html += "</ul>";
+  html += htmlRegole(esito.regole);
   for (const c of esito.consigli) html += `<p class="consiglio">💡 ${pulisci(c)}</p>`;
   for (const a of esito.avvisi) html += `<p class="avviso">🧺 ${pulisci(a)}</p>`;
   box.innerHTML = html;
+}
+
+// L'elenco delle regole con voto e motivi, come HTML (lo uso anche per i look proposti)
+function htmlRegole(regole) {
+  let html = "<ul class='regole'>";
+  for (const r of regole) {
+    html += `<li><b>${r.nome}: ${r.voto}/100</b> — ${r.motivi.map(pulisci).join("; ")}</li>`;
+  }
+  return html + "</ul>";
 }
 
 // Trasforma i caratteri speciali dell'HTML (< > &) in testo innocuo, come html.escape() di Python
@@ -588,6 +613,211 @@ el("btn-svuota-look").addEventListener("click", () => {
   aggiornaPunteggio();
 });
 el("btn-chiudi-look").addEventListener("click", () => mostraVista(vistaArmadio));
+
+// ---------- 7b. Proponimi dei look (Fase 6) ----------
+// Rispondo alle domande; generaLook (in generatore.js) costruisce i look e li ordina per punteggio.
+
+let capiGenera = [];         // tutti i capi, letti quando apro la schermata
+let fissiGenera = new Set(); // id dei capi "che ho in mente" (vanno messi per forza)
+let propostiGenera = [];     // liste di id dei look già proposti, così "Altri look" non li ripete
+const urlFissi = [];         // indirizzi delle foto, da liberare come in mostraArmadio
+const urlRisultati = [];
+const urlPreferiti = [];
+
+// Menu delle domande. Object.keys(d) = list(d.keys()) di Python
+riempiSelect(el("gen-umore"), Object.keys(UMORI));
+riempiSelect(el("gen-occasione"), OCCASIONI);
+riempiSelect(el("gen-copertura"), Object.keys(COPERTURE));
+
+el("btn-genera").addEventListener("click", async () => {
+  capiGenera = await tuttiICapi();
+  capiGenera.sort((a, b) => CATEGORIE.indexOf(a.categoria) - CATEGORIE.indexOf(b.categoria));
+  fissiGenera = new Set();
+  el("gen-freddo").value = freddoDiOggi(); // freddo proposto in base al mese
+  aggiornaFreddoGenera();
+  liberaUrl(urlFissi);
+  disegnaScelta(el("gen-scelta-fissi"), capiGenera, fissiGenera, urlFissi, aggiornaQuantiFissi);
+  aggiornaQuantiFissi();
+  svuotaRisultati();
+  mostraPreferiti();
+  mostraVista(vistaGenera);
+});
+
+function aggiornaFreddoGenera() {
+  el("gen-valore-freddo").textContent = el("gen-freddo").value;
+}
+el("gen-freddo").addEventListener("input", aggiornaFreddoGenera);
+
+// Accanto a "Hai già in mente un capo?" scrivo quanti ne ho scelti
+function aggiornaQuantiFissi() {
+  const n = fissiGenera.size; // size = len() di un Set
+  el("gen-quanti-fissi").textContent = n ? `(${n} ${n === 1 ? "scelto" : "scelti"})` : "";
+}
+
+// Le risposte alle domande, nel formato che vuole valutaLook
+function contestoGenera() {
+  return {
+    freddo: Number(el("gen-freddo").value),
+    occasione: el("gen-occasione").value,
+    umore: el("gen-umore").value,
+    copertura: el("gen-copertura").value,
+  };
+}
+
+function svuotaRisultati() {
+  liberaUrl(urlRisultati);
+  propostiGenera = [];
+  el("gen-risultati").innerHTML = "";
+  el("btn-altri-look").hidden = true;
+}
+
+// Chiede altri look al generatore e li aggiunge sotto quelli già mostrati
+function proponiLook() {
+  const box = el("gen-risultati");
+  if (capiGenera.length === 0) {
+    box.append(paragrafo("aiuto", "L'armadio è vuoto: aggiungi prima qualche capo."));
+    return;
+  }
+  const contesto = contestoGenera();
+  const nuovi = generaLook(capiGenera, contesto, propostiGenera, fissiGenera);
+  if (nuovi.length === 0) {
+    box.append(paragrafo("aiuto", "Non trovo altri look abbastanza diversi da quelli già proposti."));
+    el("btn-altri-look").hidden = true;
+    return;
+  }
+  for (const look of nuovi) {
+    propostiGenera.push(look.capi.map((c) => c.id));
+    box.append(cardLook({ capi: look.capi, esito: look.esito, contesto, urls: urlRisultati }));
+  }
+  el("btn-altri-look").hidden = false;
+}
+
+// "Proponi look" ricomincia da capo; "Altri look" aggiunge senza togliere quelli già visti
+el("btn-proponi").addEventListener("click", () => {
+  svuotaRisultati();
+  proponiLook();
+});
+el("btn-altri-look").addEventListener("click", proponiLook);
+
+// Un paragrafo <p class="..."> con del testo (textContent: il testo resta testo, mai codice HTML)
+function paragrafo(classe, testo) {
+  const p = document.createElement("p");
+  p.className = classe;
+  p.textContent = testo;
+  return p;
+}
+
+// La card di un look: punteggio, stella dei preferiti, foto dei capi, consigli, avvisi e "perché".
+// Riceve un oggetto con i parametri, come una funzione Python chiamata con parametri per nome:
+//   cardLook({capi, esito, contesto, urls, sottotitolo, ids})
+// ids = gli id da salvare nei preferiti (di solito quelli dei capi; per i preferiti, quelli salvati)
+function cardLook({ capi, esito, contesto, urls, sottotitolo = "", ids = capi.map((c) => c.id) }) {
+  const card = document.createElement("article");
+  card.className = "look";
+
+  // Riga in alto: punteggio (+ sottotitolo) e stella
+  const testa = document.createElement("div");
+  testa.className = "look-testa";
+  const punti = document.createElement("span");
+  punti.className = "punteggio";
+  punti.textContent = `${esito.punteggio}%`;
+  testa.append(punti);
+  if (sottotitolo) testa.append(paragrafo("aiuto", sottotitolo));
+  const stella = document.createElement("button");
+  stella.type = "button";
+  stella.className = "stella";
+  stella.dataset.chiave = chiaveLook(ids); // dataset = attributo data-chiave="3-7-12" dell'elemento
+  stella.addEventListener("click", () => {
+    cambiaPreferito(ids, contesto);
+    mostraPreferiti();
+  });
+  testa.append(stella);
+
+  // Le foto dei capi una accanto all'altra
+  const foto = document.createElement("div");
+  foto.className = "look-foto";
+  for (const capo of capi) {
+    const img = document.createElement("img");
+    img.src = urlFoto(capo, urls);
+    img.alt = nomeCapo(capo);
+    if (capo.inLavatrice) img.className = "sporco";
+    foto.append(img);
+  }
+  card.append(testa, foto);
+
+  for (const c of esito.consigli) card.append(paragrafo("consiglio", "💡 " + c));
+  for (const a of esito.avvisi) card.append(paragrafo("avviso", "🧺 " + a));
+
+  // Il "perché" del punteggio, chiuso di partenza
+  const dettagli = document.createElement("details");
+  dettagli.innerHTML = "<summary>Perché questo punteggio</summary>" + htmlRegole(esito.regole);
+  card.append(dettagli);
+
+  aggiornaStella(stella);
+  return card;
+}
+
+// ---------- Look preferiti ----------
+// Li salvo in localStorage: un piccolo "dizionario" del browser che resta sul telefono.
+// Contiene solo testo, quindi la lista diventa JSON (come json.dumps / json.loads di Python).
+// Ogni preferito è { ids: [3, 7, 12], contesto: {freddo, occasione, …}, data }.
+// Salvo solo gli id dei capi, non le foto: le foto restano nel database.
+const CHIAVE_PREFERITI = "armadio-preferiti";
+
+function leggiPreferiti() {
+  return JSON.parse(localStorage.getItem(CHIAVE_PREFERITI) || "[]");
+}
+function scriviPreferiti(lista) {
+  localStorage.setItem(CHIAVE_PREFERITI, JSON.stringify(lista));
+}
+
+// Se il look è tra i preferiti lo tolgo, altrimenti lo aggiungo
+function cambiaPreferito(ids, contesto) {
+  const chiave = chiaveLook(ids);
+  const preferiti = leggiPreferiti();
+  const posizione = preferiti.findIndex((p) => chiaveLook(p.ids) === chiave); // -1 se non c'è
+  if (posizione >= 0) preferiti.splice(posizione, 1); // splice(i, 1) = del lista[i]
+  else preferiti.push({ ids, contesto, data: new Date().toISOString() });
+  scriviPreferiti(preferiti);
+}
+
+// ★ piena se il look è tra i preferiti, ☆ vuota se no
+function aggiornaStella(stella) {
+  const chiavi = leggiPreferiti().map((p) => chiaveLook(p.ids));
+  const preferito = chiavi.includes(stella.dataset.chiave);
+  stella.textContent = preferito ? "★" : "☆";
+  stella.setAttribute("aria-label", preferito ? "Togli dai preferiti" : "Aggiungi ai preferiti");
+}
+
+// Ridisegna la lista dei preferiti (e aggiorna le stelle dei look proposti)
+function mostraPreferiti() {
+  liberaUrl(urlPreferiti);
+  const box = el("lista-preferiti");
+  box.innerHTML = "";
+  const preferiti = leggiPreferiti();
+  if (preferiti.length === 0) {
+    box.append(paragrafo("aiuto", "Ancora nessuno: tocca ☆ su un look per salvarlo qui."));
+  }
+  // [...lista].reverse() = lista[::-1]: i più recenti in alto
+  for (const p of [...preferiti].reverse()) {
+    // I capi del look (un capo eliminato dall'armadio non si trova più: lo salto)
+    const capi = p.ids.map((id) => capiGenera.find((c) => c.id === id)).filter(Boolean);
+    // Il punteggio lo ricalcolo con le risposte di quando l'ho salvato
+    const esito = valutaLook(capi, p.contesto);
+    let sottotitolo = `${p.contesto.occasione}, freddo ${p.contesto.freddo}`;
+    if (capi.length < p.ids.length) sottotitolo += " · alcuni capi non ci sono più";
+    box.append(cardLook({ capi, esito, contesto: p.contesto, urls: urlPreferiti, sottotitolo, ids: p.ids }));
+  }
+  // Le stelle dei look proposti: un look appena tolto dai preferiti torna ☆
+  document.querySelectorAll("#gen-risultati .stella").forEach(aggiornaStella);
+}
+
+el("btn-chiudi-genera").addEventListener("click", () => {
+  liberaUrl(urlFissi);
+  liberaUrl(urlRisultati);
+  liberaUrl(urlPreferiti);
+  mostraVista(vistaArmadio);
+});
 
 // ---------- 8. Backup ----------
 // Il backup è un file JSON con tutti i capi. Le foto dentro un JSON devono diventare testo:
@@ -622,7 +852,11 @@ el("btn-esporta").addEventListener("click", async () => {
     // In Python: {**capo, "foto": x}
     capiTesto.push({ ...capo, foto: capo.foto ? await fotoInTesto(capo.foto) : null });
   }
-  const backup = { app: "armadio", versione: 1, data: new Date().toISOString(), capi: capiTesto };
+  // versione 2: c'è anche la lista dei look preferiti (Fase 6)
+  const backup = {
+    app: "armadio", versione: 2, data: new Date().toISOString(),
+    capi: capiTesto, preferiti: leggiPreferiti(),
+  };
 
   const giorno = new Date().toISOString().slice(0, 10); // "2026-12-07" (slice = [0:10] di Python)
   const file = new File([JSON.stringify(backup)], `armadio-backup-${giorno}.json`, { type: "application/json" });
@@ -671,6 +905,8 @@ el("input-backup").addEventListener("change", async (evento) => {
       capi.push({ ...capo, foto: capo.foto ? await testoInFoto(capo.foto) : null });
     }
     await sostituisciTuttiICapi(capi);
+    // I preferiti (i backup vecchi, versione 1, non li hanno: lascio quelli che ci sono)
+    if (Array.isArray(backup.preferiti)) scriviPreferiti(backup.preferiti);
     filtro.value = "";
     await mostraArmadio();
     alert("Backup importato ✓");

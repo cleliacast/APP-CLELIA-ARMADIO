@@ -395,3 +395,79 @@ input[type="range"] {
 .caselle label.spunta {
   font-weight: normal !important;
 }
+
+/* ---------- Proponimi dei look (Fase 6) ---------- */
+/* Riquadro "Hai già in mente un capo?" che si apre e si chiude */
+.in-mente {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--raggio);
+  background: var(--card);
+}
+.in-mente summary {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+/* Elenco dei look: una card sotto l'altra */
+.lista-look {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.look {
+  padding: 12px 14px;
+  border-radius: var(--raggio);
+  background: var(--card);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  font-size: 0.85rem;
+}
+/* Punteggio a sinistra, stella a destra */
+.look-testa {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.look-testa .aiuto {
+  flex: 1;
+  margin: 0;
+}
+.stella {
+  margin-left: auto; /* spinge la stella tutta a destra */
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+  font-size: 1.8rem;
+  color: var(--colore-principale);
+}
+/* Le foto del look: tante colonne piccole quante ne stanno */
+.look-foto {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+.look-foto img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--colore-chiaro);
+}
+.look-foto img.sporco {
+  opacity: 0.4; /* capo in lavatrice: sbiadito come nella galleria */
+}
+.look details {
+  margin-top: 6px;
+}
+.look summary {
+  opacity: 0.7;
+}
+.preferiti {
+  margin-top: 24px;
+}
+.preferiti h2 {
+  font-size: 1.1rem;
+  margin-bottom: 8px;
+}
