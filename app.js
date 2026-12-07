@@ -37,8 +37,7 @@ const TEXTURE = ["liscia", "a coste", "lavorata a maglia", "trapuntata", "pelosa
 const CON_STRATO = ["maglie", "top", "camicie", "polo", "felpe", "maglioni", "vestiti", "giacche", "cappotti"];
 // Categorie per cui ha senso la lunghezza delle maniche
 const CON_MANICHE = ["maglie", "top", "camicie", "polo", "felpe", "maglioni", "vestiti"];
-// Categorie per cui il calore non ha senso
-const SENZA_CALORE = ["borse"];
+// Le categorie senza calore (borse, scarpe) sono nella lista SENZA_CALORE di stile.js
 // Strato proposto in automatico quando scelgo la categoria (le maglie no: possono essere base o intermedio)
 // { chiave: valore } = dizionario Python
 const STRATO_PROPOSTO = {
@@ -47,7 +46,7 @@ const STRATO_PROPOSTO = {
 };
 
 // I nomi dei campi del modulo che finiscono nella scheda del capo
-const CAMPI = ["categoria", "colore", "tonalita", "colore2", "tessuto", "texture", "fantasia", "maniche", "strato", "calore", "note"];
+const CAMPI = ["categoria", "colore", "tonalita", "colore2", "tonalita2", "tessuto", "texture", "fantasia", "maniche", "strato", "calore", "note"];
 
 // Il secondo colore viene proposto solo se copre almeno questa percentuale del capo
 const QUOTA_SECONDO_COLORE = 15;
@@ -120,11 +119,30 @@ riempiSelect(form.elements.categoria, CATEGORIE, "— scegli —");
 riempiSelect(form.elements.fantasia, FANTASIE, "—");
 riempiSelect(form.elements.strato, STRATI, "—");
 riempiSelect(form.elements.tonalita, TONALITA, "—");
+riempiSelect(form.elements.tonalita2, TONALITA, "—");
 riempiSelect(form.elements.maniche, MANICHE, "—");
 menuConAltro(form.elements.colore, COLORI, "il colore");
 menuConAltro(form.elements.colore2, COLORI, "il secondo colore");
 menuConAltro(form.elements.tessuto, TESSUTI, "il tessuto");
 menuConAltro(form.elements.texture, TEXTURE, "la texture");
+// Il menu "Occasione" della schermata Prova un look
+riempiSelect(el("input-occasione"), OCCASIONI);
+
+// Caselle "Quando lo metto": una per ogni occasione, tutte spuntate di partenza.
+// Ognuna è: <label class="spunta"><input type="checkbox" name="occasioni" value="università"> università</label>
+for (const occ of OCCASIONI) {
+  const etichetta = document.createElement("label");
+  etichetta.className = "spunta";
+  const casella = document.createElement("input");
+  casella.type = "checkbox";
+  casella.name = "occasioni";
+  casella.value = occ;
+  casella.defaultChecked = true; // form.reset() la rimette spuntata
+  etichetta.append(casella, " " + occ);
+  el("caselle-occasioni").append(etichetta);
+}
+// Tutte le caselle delle occasioni, come lista (il [... ] trasforma il risultato in un vero array)
+const caselleOccasioni = () => [...form.querySelectorAll("input[name=occasioni]")];
 
 // ---------- 5. Galleria ----------
 
@@ -134,9 +152,12 @@ function testoCard(capo) {
   const testo = document.createElement("span");
   // [..].filter(Boolean) toglie i valori vuoti, join = " · ".join(...) di Python
   // "medio" non lo scrivo: "polo · blu scuro", ma "polo · blu"
-  const tono = capo.tonalita === "medio" ? "" : capo.tonalita;
+  // Funzione interna: "blu" + "scuro" -> "blu scuro"; "blu" + "medio" -> "blu"
+  // (senza colore niente tonalità: "colore ? a : b" = "a if colore else b")
+  const conTono = (colore, tono) => (colore ? [colore, tono === "medio" ? "" : tono].filter(Boolean).join(" ") : "");
   // "maglie · blu scuro + bianco" se c'è anche il secondo colore
-  const colore = [[capo.colore, tono].filter(Boolean).join(" "), capo.colore2].filter(Boolean).join(" + ");
+  const colore = [conTono(capo.colore, capo.tonalita), conTono(capo.colore2, capo.tonalita2)]
+    .filter(Boolean).join(" + ");
   testo.textContent = [capo.categoria, colore].filter(Boolean).join(" · ");
   // Pallino col colore principale trovato nella foto (se il capo ha una palette)
   if (capo.palette && capo.palette.length) {
@@ -260,6 +281,10 @@ function apriScheda(capo = null) {
     // La casella di spunta non usa .value ma .checked (true/false).
     // Nei capi vecchi inLavatrice non esiste (undefined): !! lo trasforma in false
     form.elements.inLavatrice.checked = !!capo.inLavatrice;
+    // Occasioni: spunto quelle del capo. I capi vecchi non le hanno: restano tutte spuntate.
+    if (capo.occasioni) {
+      for (const casella of caselleOccasioni()) casella.checked = capo.occasioni.includes(casella.value);
+    }
   }
   fotoScelta = capo ? capo.foto : null; // "condizione ? a : b" = "a if condizione else b"
   mostraAnteprima(fotoScelta);
@@ -271,6 +296,7 @@ function apriScheda(capo = null) {
   if (capo && capo.foto && capo.versionePalette !== VERSIONE_COLORE) trovaColori(capo.foto, false);
   aggiornaCalore();
   aggiornaCampiCategoria();
+  aggiornaTonalita2();
 
   el("titolo-scheda").textContent = capo ? "Modifica capo" : "Nuovo capo";
   el("btn-elimina").hidden = !capo; // ! = not
@@ -360,9 +386,19 @@ async function trovaColori(foto, proponi) {
     // Secondo colore: il secondo della palette, se è abbastanza presente (altrimenti nessuno).
     // paletteScelta[1]?.quota = "la quota del secondo, ma undefined se non c'è" (niente errore)
     const secondo = paletteScelta[1];
-    form.elements.colore2.value = secondo?.quota >= QUOTA_SECONDO_COLORE ? secondo.nome : "";
+    const ceSecondo = secondo?.quota >= QUOTA_SECONDO_COLORE;
+    form.elements.colore2.value = ceSecondo ? secondo.nome : "";
+    form.elements.tonalita2.value = ceSecondo ? secondo.tono || "" : ""; // anche la sua tonalità
     coloreAutomatico = true;
+    aggiornaTonalita2();
   }
+}
+
+// La tonalità del secondo colore si vede solo se c'è un secondo colore
+function aggiornaTonalita2() {
+  const vuoto = !form.elements.colore2.value || form.elements.colore2.value === ALTRO;
+  el("campo-tonalita2").hidden = vuoto;
+  if (vuoto) form.elements.tonalita2.value = "";
 }
 
 // Mette nei menu Colore e Tonalità un colore trovato, es. {nome: "marrone", tono: "scuro"}
@@ -402,7 +438,11 @@ function mostraColoriTrovati() {
 // Se cambio colore o tonalità a mano dal menu, l'app non li sovrascrive più
 form.elements.colore.addEventListener("change", () => (coloreAutomatico = false));
 form.elements.tonalita.addEventListener("change", () => (coloreAutomatico = false));
-form.elements.colore2.addEventListener("change", () => (coloreAutomatico = false));
+form.elements.colore2.addEventListener("change", () => {
+  coloreAutomatico = false;
+  aggiornaTonalita2();
+});
+form.elements.tonalita2.addEventListener("change", () => (coloreAutomatico = false));
 
 // Salvataggio: "submit" succede quando premo il bottone "Salva" del modulo
 form.addEventListener("submit", async (evento) => {
@@ -418,6 +458,12 @@ form.addEventListener("submit", async (evento) => {
   for (const nome of CAMPI) capo[nome] = form.elements[nome].value.trim();
   capo.calore = Number(capo.calore); // dallo slider arriva il testo "3": lo trasformo in numero, come int("3")
   capo.inLavatrice = form.elements.inLavatrice.checked;
+  // Le occasioni spuntate: [c.value for c in caselle if c.checked]
+  capo.occasioni = caselleOccasioni().filter((c) => c.checked).map((c) => c.value);
+  if (capo.occasioni.length === 0) {
+    alert("Spunta almeno un'occasione in \"Quando lo metto\".");
+    return;
+  }
   capo.palette = paletteScelta;
   capo.versionePalette = VERSIONE_COLORE;
   // I campi nascosti non contano: niente strato, e calore 0 (una borsa non scalda)

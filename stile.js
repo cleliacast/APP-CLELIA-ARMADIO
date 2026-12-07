@@ -5,8 +5,9 @@
 //  2. colori: i colori stanno bene insieme?
 //  3. fantasie: al massimo una fantasia per look
 //  4. calore: la somma del calore dei capi è vicina al calore che serve oggi?
+//  5. occasione: ogni capo va bene per l'occasione scelta? (es. niente tacchi all'università)
 // Il punteggio finale è la media pesata di colori, fantasie e calore,
-// moltiplicata per la completezza (un look a cui mancano le scarpe vale meno).
+// moltiplicata per completezza e occasione (un look senza scarpe, o con i tacchi in uni, vale meno).
 // Usa hexInRgb, rgbInLab e COLORI_RIFERIMENTO di colore.js (va caricato prima).
 
 // ---------- Dove si mette ogni categoria ----------
@@ -20,6 +21,12 @@ const ZONA = {
   borse: "accessorio", "calze/collant": "accessorio", sciarpe: "accessorio",
   cappelli: "accessorio", guanti: "accessorio",
 };
+
+// Categorie senza calore: nella scheda lo slider non c'è e nella somma del calore non contano
+const SENZA_CALORE = ["borse", "scarpe"];
+
+// Categorie che bastano da sole come "sopra" del look
+const CAPI_SOPRA = ["maglie", "top", "camicie", "polo", "felpe", "maglioni"];
 
 // Strato usato se nella scheda non è scritto (es. maglie salvate senza strato)
 const STRATO_DI_SOLITO = {
@@ -37,6 +44,10 @@ const COPPIE_DIFFICILI = [
   ["nero", "blu"],
 ];
 
+// Le occasioni: le usano sia la domanda "occasione" sia le caselle "Quando lo metto" dei capi.
+// Per aggiungerne una basta scriverla qui.
+const OCCASIONI = ["tutti i giorni", "università", "sabato sera"];
+
 // Pesi delle regole nella media finale. Per "sabato sera" il calore pesa meno.
 const PESI = { colori: 40, fantasie: 20, calore: 40 };
 const PESO_CALORE_SERA = 10;
@@ -50,7 +61,8 @@ function freddoDiOggi() {
   return FREDDO_MESE[new Date().getMonth()];
 }
 
-// Calore che il look dovrebbe avere: freddo 1 -> 2 (top + pantaloncini), freddo 10 -> 20 (cappotto, sciarpa…)
+// Calore che il look dovrebbe avere (scarpe escluse):
+// freddo 1 -> 2 (top + pantaloncini), freddo 10 -> 20 (maglia, maglione, cappotto, pantaloni, sciarpa…)
 function caloreObiettivo(freddo) {
   return 2 * freddo;
 }
@@ -77,9 +89,13 @@ function regolaCompletezza(capi) {
     .map((c) => c.strato || STRATO_DI_SOLITO[c.categoria] || "base");
 
   const vestito = quanti.intero > 0;
-  if (!vestito && !strati.includes("base")) {
+  // Il "sopra" c'è se nel look c'è un capo che si può portare da solo sul busto
+  // (maglia, top, camicia, polo, felpa, maglione), qualunque strato abbia nella scheda.
+  // Giacche e cappotti da soli non bastano.
+  const haSopra = capi.some((c) => CAPI_SOPRA.includes(c.categoria)); // some = any() di Python
+  if (!vestito && !haSopra) {
     voto -= 40;
-    motivi.push("manca una maglia o un top (o un vestito)");
+    motivi.push("manca qualcosa sopra (maglia, camicia, top… o un vestito)");
   }
   if (!vestito && !quanti.gambe) {
     voto -= 40;
@@ -112,7 +128,7 @@ function regolaCompletezza(capi) {
 function coloriDelLook(capi) {
   const colori = [];
   for (const c of capi) {
-    for (const [nome, tono] of [[c.colore, c.tonalita], [c.colore2, ""]]) {
+    for (const [nome, tono] of [[c.colore, c.tonalita], [c.colore2, c.tonalita2]]) {
       if (!nome) continue;
       // La sfumatura vera viene dalla palette della foto; se non c'è, uso quella di riferimento
       const daFoto = (c.palette || []).find((p) => p.nome === nome); // find = next((p for p in ...), None)
@@ -207,8 +223,11 @@ function regolaFantasie(capi) {
 
 // ---------- Regola 4: calore ----------
 function regolaCalore(capi, freddo) {
-  // reduce = somma: sum(c.calore or 0 for c in capi)
-  const totale = capi.reduce((somma, c) => somma + (Number(c.calore) || 0), 0);
+  // reduce = somma: sum(c.calore or 0 for c in capi if c.categoria not in SENZA_CALORE)
+  // (le scarpe salvate prima di questa regola potrebbero avere un calore: lo ignoro)
+  const totale = capi
+    .filter((c) => !SENZA_CALORE.includes(c.categoria))
+    .reduce((somma, c) => somma + (Number(c.calore) || 0), 0);
   const obiettivo = caloreObiettivo(freddo);
   const scarto = totale - obiettivo;
   // 1 punto di differenza è tollerato; poi ogni punto in più o in meno toglie 10
@@ -222,6 +241,24 @@ function regolaCalore(capi, freddo) {
   return { nome: "Calore", voto, motivi: [motivo], totale, obiettivo };
 }
 
+// ---------- Regola 5: occasione ----------
+// Ogni capo ha la lista delle occasioni in cui lo metto (es. tacchi: solo "sabato sera").
+// I capi salvati prima di questa regola non hanno la lista: valgono per tutte le occasioni.
+function adattoA(capo, occasione) {
+  return !capo.occasioni || capo.occasioni.includes(occasione);
+}
+
+function regolaOccasione(capi, occasione) {
+  const fuoriPosto = capi.filter((c) => !adattoA(c, occasione));
+  if (fuoriPosto.length === 0) return { nome: "Occasione", voto: 100, motivi: [`tutto adatto a: ${occasione}`] };
+  return {
+    nome: "Occasione",
+    // ogni capo fuori posto dimezza: 1 capo -> 50, 2 capi -> 25 (0.5 ** n = 0.5 alla n, come in Python)
+    voto: Math.round(100 * 0.5 ** fuoriPosto.length),
+    motivi: fuoriPosto.map((c) => `${nomeCapo(c)}: non lo metti per ${occasione}`),
+  };
+}
+
 // ---------- Il punteggio finale ----------
 // contesto = { freddo: 1–10, occasione: "sabato sera" | … }
 // Restituisce { punteggio, regole: [{nome, voto, motivi}], consigli: [...], avvisi: [...] }
@@ -230,13 +267,16 @@ function valutaLook(capi, contesto) {
   const colori = regolaColori(capi);
   const fantasie = regolaFantasie(capi);
   const calore = regolaCalore(capi, contesto.freddo);
+  const occasione = regolaOccasione(capi, contesto.occasione);
 
   // Media pesata: (40*colori + 20*fantasie + 40*calore) / 100
   const pesoCalore = contesto.occasione === "sabato sera" ? PESO_CALORE_SERA : PESI.calore;
   const media =
     (PESI.colori * colori.voto + PESI.fantasie * fantasie.voto + pesoCalore * calore.voto) /
     (PESI.colori + PESI.fantasie + pesoCalore);
-  const punteggio = Math.round((media * completezza.voto) / 100);
+  // Completezza e occasione non sono nella media: moltiplicano.
+  // Un look bellissimo ma con i tacchi all'università deve scendere molto.
+  const punteggio = Math.round((media * completezza.voto * occasione.voto) / 10000);
 
   // Consigli pratici
   const consigli = [];
@@ -249,5 +289,5 @@ function valutaLook(capi, contesto) {
   // Avvisi: capi in lavatrice (il look si può fare, ma vanno lavati in tempo)
   const avvisi = capi.filter((c) => c.inLavatrice).map((c) => `Attenta, lava in tempo: ${nomeCapo(c)}`);
 
-  return { punteggio, regole: [completezza, colori, fantasie, calore], consigli, avvisi };
+  return { punteggio, regole: [completezza, occasione, colori, fantasie, calore], consigli, avvisi };
 }

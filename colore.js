@@ -13,7 +13,7 @@ const K = 4;               // quanti gruppi (colori) cerca k-means (uno in più 
 const ITERAZIONI = 20;     // numero massimo di giri di k-means
 // Versione del metodo di analisi: quando lo miglioro aumento il numero,
 // e l'app ricalcola i colori dei capi analizzati con il metodo vecchio.
-const VERSIONE_COLORE = 5;
+const VERSIONE_COLORE = 6;
 const QUOTA_MINIMA = 8;    // i colori sotto l'8% della foto li ignoro (cuciture, ombre, bottoni…)
 // Saturazione (in Lab si chiama "croma": quanto un colore è vivo, 0 = grigio puro).
 // Sotto questa soglia il colore è "neutro" (nero / grigio / bianco), sopra è un colore vero.
@@ -32,7 +32,8 @@ const COLORI_RIFERIMENTO = {
   grigio: ["#505050", "#808080", "#b4b4b4"],
   beige: ["#d8c3a5", "#e8dcc4", "#c2a77f", "#efe0b0"], // l'ultimo: beige chiaro con luce calda
   marrone: ["#33281f", "#5c3a21", "#8b5a2b", "#a0785a"],
-  blu: ["#1c2a4f", "#14206e", "#2346a0"],
+  // Gli ultimi due: blu scuro molto spento, come esce in foto (senza, finiva in "marrone")
+  blu: ["#1c2a4f", "#14206e", "#2346a0", "#2b2c33", "#30323b"],
   azzurro: ["#87b5e0", "#5fa0d8", "#4a90d9"],
   celeste: ["#c8d6e2", "#b0c4d6", "#a7c7e7"],
   jeans: ["#4f6d8f", "#3b5373"],

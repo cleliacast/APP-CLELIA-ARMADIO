@@ -375,3 +375,23 @@ input[type="range"] {
 .fondo {
   margin-top: 20px;
 }
+
+/* Caselle "Quando lo metto" nella scheda del capo */
+.occasioni {
+  border: 1px solid #d9c5c7;
+  border-radius: 10px;
+  padding: 8px 12px 12px;
+}
+.occasioni legend {
+  padding: 0 4px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.caselle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.caselle label.spunta {
+  font-weight: normal !important;
+}

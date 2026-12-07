@@ -94,13 +94,18 @@
         <select name="colore"></select>
       </label>
 
-      <label>Tonalità
+      <label>Tonalità del colore
         <select name="tonalita"></select>
       </label>
 
       <!-- Per i capi con più colori (es. righe blu e bianche): il secondo colore più presente -->
       <label>Secondo colore
         <select name="colore2"></select>
+      </label>
+
+      <!-- Tonalità del secondo colore: app.js la mostra solo se c'è un secondo colore -->
+      <label id="campo-tonalita2">Tonalità del secondo colore
+        <select name="tonalita2"></select>
       </label>
 
       <label>Tessuto
@@ -132,6 +137,13 @@
         <textarea name="note" rows="3" placeholder="es. si stropiccia, taglia grande…"></textarea>
       </label>
 
+      <!-- Per quali occasioni va bene il capo (es. i tacchi non per l'università).
+           app.js mette qui una casella per ogni occasione. -->
+      <fieldset class="occasioni">
+        <legend>Quando lo metto</legend>
+        <div id="caselle-occasioni" class="caselle"></div>
+      </fieldset>
+
       <!-- Casella di spunta: checked = il capo è in lavatrice -->
       <label class="spunta">
         <input name="inLavatrice" type="checkbox">
@@ -157,11 +169,8 @@
         <input id="input-freddo" type="range" min="1" max="10" step="1">
       </label>
       <label>Occasione
-        <select id="input-occasione">
-          <option value="tutti i giorni">tutti i giorni</option>
-          <option value="università">università</option>
-          <option value="sabato sera">sabato sera</option>
-        </select>
+        <!-- Le opzioni le aggiunge app.js dalla lista OCCASIONI di stile.js -->
+        <select id="input-occasione"></select>
       </label>
     </div>
 
