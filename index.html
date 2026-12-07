@@ -26,21 +26,47 @@
   <!-- Barra in alto, come nelle app Apple.
        Nella pagina iniziale: titolo grande. Nelle altre schermate: "‹ Armadio" per tornare indietro,
        titolo al centro e (solo nella scheda) "Salva" a destra. app.js decide cosa mostrare. -->
-  <header id="barra" class="barra grande">
+  <header id="barra" class="barra grande"><!-- (titolo e bottoni li aggiorna mostraVista in app.js) -->
     <button id="btn-indietro" class="indietro" type="button" hidden>
       <!-- La freccia "‹" disegnata con un SVG: una linea spezzata (path) -->
       <svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true">
         <path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6"
               stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      Armadio
+      <span id="testo-indietro">Armadio</span>
     </button>
-    <h1 id="titolo-barra">Il mio Armadio</h1>
+    <h1 id="titolo-barra">Ciao!</h1>
     <button id="btn-salva-barra" class="azione-barra" type="button" hidden>Salva</button>
   </header>
 
-  <!-- ===== Schermata 1: la galleria dei capi ===== -->
-  <main id="vista-armadio">
+  <!-- ===== Sezione "Oggi": la prima che si vede aprendo l'app ===== -->
+  <main id="vista-oggi">
+    <!-- Il titolo (Buongiorno / Buon pomeriggio / Buonasera) lo scrive app.js in base all'ora -->
+    <h2 class="titolo-vista">Ciao!</h2>
+    <p id="oggi-data" class="sottotitolo"></p>
+
+    <p class="domanda-grande">Cosa vuoi fare oggi?</p>
+    <div class="scelte-oggi">
+      <button id="btn-oggi-outfit" class="card-scelta principale" type="button">
+        <span class="icona-scelta">👗</span>
+        <span><b>Proponimi un outfit</b><small>Ti faccio qualche domanda e scelgo io i look</small></span>
+      </button>
+      <button id="btn-oggi-capo" class="card-scelta" type="button">
+        <span class="icona-scelta">📸</span>
+        <span><b>Aggiungi un capo</b><small>Fotografalo e lo metto nell'armadio</small></span>
+      </button>
+      <button id="btn-oggi-prova" class="card-scelta" type="button">
+        <span class="icona-scelta">✨</span>
+        <span><b>Prova un look a mano</b><small>Scegli tu i capi, io ti dico il punteggio</small></span>
+      </button>
+    </div>
+    <!-- Due righe di riepilogo: quanti capi e quanti in lavatrice -->
+    <p id="oggi-info" class="aiuto centrato"></p>
+  </main>
+
+  <!-- ===== Sezione "Armadio": la galleria dei capi ===== -->
+  <main id="vista-armadio" hidden>
+    <h2 class="titolo-vista">Il mio Armadio</h2>
     <div class="filtri">
       <!-- Le opzioni le aggiunge app.js partendo dalla lista delle categorie -->
       <select id="filtro-categoria" aria-label="Filtra per categoria"></select>
@@ -52,11 +78,6 @@
       <span id="testo-lavatrice"></span>
       <button id="btn-bucato-fatto" class="bottone" type="button">Bucato fatto ✓</button>
     </div>
-
-    <!-- Fase 6: l'app propone i look da sola -->
-    <button id="btn-genera" class="bottone bottone-largo" type="button">👗 Proponimi dei look</button>
-    <!-- Fase 5: apre la schermata dove scelgo io i capi e l'app dà il punteggio -->
-    <button id="btn-prova-look" class="bottone secondario bottone-largo" type="button">✨ Prova un look a mano</button>
 
     <p id="vuoto" class="vuoto" hidden>
       Il tuo armadio è vuoto.<br>Tocca <b>+</b> per aggiungere il primo capo.
@@ -211,73 +232,117 @@
 
     <div class="riga-bottoni fondo">
       <button id="btn-svuota-look" class="bottone secondario" type="button">Svuota</button>
-      <button id="btn-chiudi-look" class="bottone" type="button">Torna all'armadio</button>
+      <button id="btn-chiudi-look" class="bottone" type="button">Fatto</button>
     </div>
   </main>
 
-  <!-- ===== Schermata 4: proponimi dei look (Fase 6) ===== -->
-  <!-- Rispondo alle domande, l'app costruisce i look con generatore.js -->
+  <!-- ===== Sezione "Look": le domande una alla volta, poi i look proposti (generatore.js) ===== -->
   <main id="vista-genera" hidden>
-    <h2 class="titolo-vista">Proponimi dei look</h2>
+    <h2 class="titolo-vista">I tuoi look</h2>
 
-    <!-- Fase 9: scrivo come va la giornata e l'IA (frasi.js) compila le domande qui sotto -->
-    <div class="racconto">
-      <label>Raccontami la tua giornata (facoltativo)
-        <textarea id="gen-frase" rows="2" placeholder="es. stasera esco con le amiche, sono stanca e fa un freddo cane"></textarea>
-      </label>
-      <button id="btn-capisci" class="bottone secondario" type="button">🧠 Capisci e compila</button>
-      <p id="gen-capito" class="aiuto" hidden></p>
-    </div>
+    <!-- Le domande, una alla volta (app.js mostra un "passo" per volta) -->
+    <section id="wizard" class="wizard">
+      <div class="wizard-testa">
+        <button id="wiz-indietro" class="link" type="button">‹ Indietro</button>
+        <span id="wiz-numero" class="aiuto"></span>
+      </div>
+      <!-- Barra di avanzamento: la parte colorata si allunga a ogni domanda -->
+      <div class="progresso"><div id="wiz-progresso"></div></div>
 
-    <div class="domande">
-      <!-- Le opzioni dei menu le aggiunge app.js dalle liste di stile.js -->
-      <label>Come ti senti?
+      <div id="wiz-corpo">
+        <p id="wiz-domanda" class="domanda-grande"></p>
+        <p id="wiz-nota" class="aiuto"></p>
+
+        <!-- Passo 1 (facoltativo): racconto la giornata e l'IA (frasi.js) compila le risposte -->
+        <div id="wiz-racconto" class="passo">
+          <textarea id="gen-frase" rows="3" placeholder="es. stasera esco con le amiche, sono stanca e fa un freddo cane"></textarea>
+          <button id="btn-capisci" class="bottone secondario bottone-largo" type="button">🧠 Capisci e compila</button>
+          <p id="gen-capito" class="aiuto" hidden></p>
+          <button id="btn-proponi-subito" class="bottone bottone-largo" type="button" hidden>✨ Proponi subito i look</button>
+          <button id="btn-wiz-salta" class="bottone secondario bottone-largo" type="button">Rispondo io alle domande →</button>
+        </div>
+
+        <!-- Passi con le scelte (come ti senti, occasione…): app.js crea un bottone per risposta -->
+        <div id="wiz-scelte" class="scelte passo"></div>
+
+        <!-- Passo del freddo: cursore da 1 a 10 -->
+        <div id="wiz-freddo" class="passo">
+          <p class="freddo-grande"><output id="gen-valore-freddo">5</output><span> / 10</span></p>
+          <p id="gen-parola-freddo" class="aiuto centrato"></p>
+          <input id="gen-freddo" type="range" min="1" max="10" step="1" aria-label="Quanto freddo senti oggi">
+          <div class="estremi"><span>🥵 caldissimo</span><span>🥶 gelo</span></div>
+          <button id="btn-wiz-freddo" class="bottone bottone-largo" type="button">Avanti →</button>
+        </div>
+
+        <!-- Ultimo passo: capi da mettere per forza (facoltativo) -->
+        <div id="wiz-fissi" class="passo">
+          <p class="aiuto">Tocca i capi che vuoi mettere per forza, oppure vai avanti. <span id="gen-quanti-fissi"></span></p>
+          <div id="gen-scelta-fissi" class="galleria piccola"></div>
+          <button id="btn-proponi" class="bottone bottone-largo bottone-fisso" type="button">✨ Proponi i look</button>
+        </div>
+      </div>
+
+      <!-- I menu veri, nascosti: i bottoni delle domande scrivono qui la risposta,
+           e il resto dell'app (generatore, IA delle frasi) li legge come prima -->
+      <div hidden>
         <select id="gen-umore"></select>
-      </label>
-      <label>Occasione
         <select id="gen-occasione"></select>
-      </label>
-      <label>Quanto vuoi essere coperta?
         <select id="gen-copertura"></select>
-      </label>
-      <label>Vuoi più strati sopra? (la giacca va sempre bene)
         <select id="gen-strati"></select>
-      </label>
-      <!-- <span>: testo e numero restano sulla stessa riga (il label mette i pezzi uno sotto l'altro) -->
-      <label><span>Quanto freddo senti oggi: <output id="gen-valore-freddo">5</output> / 10</span>
-        <input id="gen-freddo" type="range" min="1" max="10" step="1">
-      </label>
-    </div>
-
-    <!-- <details> è un riquadro che si apre e si chiude toccando il titolo (<summary>) -->
-    <details class="in-mente">
-      <summary>Hai già in mente un capo? <span id="gen-quanti-fissi"></span></summary>
-      <p class="aiuto">Tocca i capi che vuoi mettere per forza (facoltativo).</p>
-      <div id="gen-scelta-fissi" class="galleria piccola"></div>
-    </details>
-
-    <button id="btn-proponi" class="bottone bottone-largo" type="button">✨ Proponi look</button>
-
-    <!-- Qui app.js mette i look proposti; "Altri look" ne aggiunge sotto senza togliere i primi -->
-    <div id="gen-risultati" class="lista-look"></div>
-    <button id="btn-altri-look" class="bottone secondario bottone-largo" type="button" hidden>🔄 Altri look</button>
-
-    <!-- Fase 10: cosa ha imparato l'app dai miei 👍/👎 e da "avevo freddo / caldo" -->
-    <section class="imparato">
-      <h2>🧠 Cosa ho imparato</h2>
-      <div id="riassunto-gusti"></div>
-      <button id="btn-dimentica-gusti" class="bottone secondario" type="button">Dimentica tutto</button>
+      </div>
     </section>
 
-    <section class="preferiti">
-      <h2>⭐ Look preferiti</h2>
-      <div id="lista-preferiti" class="lista-look"></div>
+    <!-- I look proposti -->
+    <section id="sezione-risultati" hidden>
+      <div class="riepilogo">
+        <span id="riepilogo-risposte"></span>
+        <button id="btn-cambia-risposte" class="link" type="button">Cambia risposte</button>
+      </div>
+      <!-- Qui app.js mette i look proposti; "Altri look" ne aggiunge sotto senza togliere i primi -->
+      <div id="gen-risultati" class="lista-look"></div>
+      <button id="btn-altri-look" class="bottone secondario bottone-largo" type="button" hidden>🔄 Altri look</button>
+      <button id="btn-ricomincia" class="bottone secondario bottone-largo" type="button">↺ Ricomincia dalle domande</button>
+
+      <!-- Fase 10: cosa ha imparato l'app dai miei 👍/👎 e da "avevo freddo / caldo" -->
+      <section class="imparato">
+        <h2>🧠 Cosa ho imparato</h2>
+        <div id="riassunto-gusti"></div>
+        <button id="btn-dimentica-gusti" class="bottone secondario" type="button">Dimentica tutto</button>
+      </section>
     </section>
 
-    <div class="riga-bottoni fondo">
-      <button id="btn-chiudi-genera" class="bottone" type="button">Torna all'armadio</button>
-    </div>
+    <button id="btn-prova-look" class="link centrato-blocco" type="button">✨ Preferisci scegliere tu i capi? Prova un look a mano</button>
   </main>
+
+  <!-- ===== Sezione "Preferiti": i look salvati con ☆ ===== -->
+  <main id="vista-preferiti" hidden>
+    <h2 class="titolo-vista">Preferiti</h2>
+    <div id="lista-preferiti" class="lista-look"></div>
+  </main>
+
+  <!-- ===== Barra delle sezioni in basso (come nelle app Apple) =====
+       data-vista = la sezione che apre. Le icone sono disegni SVG semplici (linee). -->
+  <nav id="schede" class="schede" aria-label="Sezioni">
+    <button class="scheda attiva" type="button" data-vista="vista-oggi">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/>
+        <path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      Oggi
+    </button>
+    <button class="scheda" type="button" data-vista="vista-armadio">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5.5a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6.9V9"/>
+        <path d="M12 9 3.2 15.3c-.9.7-.5 2.2.7 2.2h16.2c1.2 0 1.6-1.5.7-2.2L12 9z"/></svg>
+      Armadio
+    </button>
+    <button class="scheda" type="button" data-vista="vista-genera">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/>
+        <path d="M18.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg>
+      Look
+    </button>
+    <button class="scheda" type="button" data-vista="vista-preferiti">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>
+      Preferiti
+    </button>
+  </nav>
 
   <!-- Gli script vanno in fondo: così quando partono, la pagina HTML è già stata creata.
        db.js, colore.js, stile.js, generatore.js e manichino.js prima di app.js, perché app.js usa le loro funzioni. -->

@@ -55,7 +55,9 @@ const LATO_FOTO = 1024;
 // document.getElementById("x") cerca nella pagina l'elemento con id="x"
 const el = (id) => document.getElementById(id); // scorciatoia, come: el = lambda id: ...
 
+const vistaOggi = el("vista-oggi");
 const vistaArmadio = el("vista-armadio");
+const vistaPreferiti = el("vista-preferiti");
 const vistaScheda = el("vista-scheda");
 const vistaLook = el("vista-look");
 const vistaGenera = el("vista-genera");
@@ -262,39 +264,59 @@ filtro.addEventListener("change", mostraArmadio);
 
 // ---------- 6. Scheda del capo ----------
 
-let vistaAttuale = vistaArmadio; // la schermata che si vede adesso
+// Le 4 sezioni della barra in basso (le "radici"). Le altre schermate (scheda del capo,
+// prova un look) si aprono SOPRA una sezione e tornano indietro a quella.
+const RADICI = [vistaOggi, vistaArmadio, vistaGenera, vistaPreferiti];
+// Nome breve di ogni sezione, per il bottone "‹ …" in alto (dizionario id -> nome)
+const NOMI_SEZIONI = { "vista-oggi": "Oggi", "vista-armadio": "Armadio", "vista-genera": "Look", "vista-preferiti": "Preferiti" };
 
-// Mostra una delle schermate e nasconde le altre; sistema anche la barra in alto
+let vistaAttuale = vistaOggi; // la schermata che si vede adesso
+let vistaRadice = vistaOggi;  // l'ultima sezione aperta dalla barra in basso
+
+// Mostra una delle schermate e nasconde le altre; sistema la barra in alto e quella in basso
 function mostraVista(vista) {
-  for (const v of [vistaArmadio, vistaScheda, vistaLook, vistaGenera]) {
+  for (const v of [...RADICI, vistaScheda, vistaLook]) { // [...a, b] = a + [b] di Python
     v.hidden = v !== vista; // !== è "!=" di Python
   }
-  const home = vista === vistaArmadio;
+  const radice = RADICI.includes(vista);
+  if (radice) vistaRadice = vista;
 
-  // Barra: titolo grande nella pagina iniziale, "‹ Armadio" + titolo al centro nelle altre.
-  // classList.toggle("grande", home) = aggiunge la classe se home è true, la toglie se è false
-  el("barra").classList.toggle("grande", home);
-  el("btn-indietro").hidden = home;
+  // Barra in alto: titolo grande nelle sezioni, "‹ Sezione" + titolo al centro nelle altre schermate.
+  // classList.toggle("grande", radice) = aggiunge la classe se radice è true, la toglie se è false
+  el("barra").classList.toggle("grande", radice);
+  el("btn-indietro").hidden = radice;
+  el("testo-indietro").textContent = NOMI_SEZIONI[vistaRadice.id];
   el("btn-salva-barra").hidden = vista !== vistaScheda;
   // Il titolo lo prendo dall'<h2 class="titolo-vista"> della schermata (nascosto dal CSS)
-  el("titolo-barra").textContent = home ? "Il mio Armadio" : vista.querySelector(".titolo-vista").textContent;
+  el("titolo-barra").textContent = vista.querySelector(".titolo-vista").textContent;
 
-  // Animazione: le schermate nuove entrano da destra, la pagina iniziale riappare sfumando
+  // Barra in basso: si vede solo nelle sezioni, con evidenziata quella aperta
+  el("schede").hidden = !radice;
+  for (const b of document.querySelectorAll(".scheda")) {
+    b.classList.toggle("attiva", b.dataset.vista === vistaRadice.id); // dataset.vista = data-vista="…"
+  }
+
+  // Animazione: le schermate sopra entrano da destra, le sezioni compaiono sfumando
   vista.classList.remove("entra-destra", "entra-sinistra");
   void vista.offsetWidth; // trucco: obbliga il browser a ripartire da capo con l'animazione
-  vista.classList.add(home ? "entra-sinistra" : "entra-destra");
+  vista.classList.add(radice ? "entra-sinistra" : "entra-destra");
 
   vistaAttuale = vista;
   window.scrollTo(0, 0);
 }
 
-// ---------- Tornare indietro: "‹ Armadio" in alto e swipe dal bordo sinistro ----------
+// Torna alla sezione da cui ero partita (dopo "Salva", "Annulla", "Fatto"…),
+// aggiornandola (es. in "Oggi" il numero dei capi dopo averne aggiunto uno)
+function tornaAllaSezione() {
+  apriSezione(vistaRadice.id); // (apriSezione è più sotto: in JavaScript le funzioni si possono usare prima)
+}
+
+// ---------- Tornare indietro: "‹ Sezione" in alto e swipe dal bordo sinistro ----------
 // Per ogni schermata, il bottone in fondo che già la chiude (e libera la memoria delle foto).
 // Tornare indietro = "premere" quel bottone, così non riscrivo lo stesso codice due volte.
 const BOTTONE_CHIUDI = {
   "vista-scheda": "btn-annulla",
   "vista-look": "btn-chiudi-look",
-  "vista-genera": "btn-chiudi-genera",
 };
 
 function tornaIndietro() {
@@ -314,7 +336,7 @@ document.addEventListener("touchstart", (e) => {
   const t = e.touches[0]; // il primo dito
   const dalBordo = t.clientX < 25;                                // partito entro 25 px dal bordo
   const suUnCampo = e.target.closest("input, select, textarea");  // es. il cursore del freddo: non è uno swipe
-  swipe = vistaAttuale !== vistaArmadio && dalBordo && !suUnCampo ? { x: t.clientX, y: t.clientY, dx: 0 } : null;
+  swipe = !RADICI.includes(vistaAttuale) && dalBordo && !suUnCampo ? { x: t.clientX, y: t.clientY, dx: 0 } : null;
 }, { passive: true }); // passive: non blocco lo scorrimento normale della pagina
 
 document.addEventListener("touchmove", (e) => {
@@ -673,17 +695,17 @@ form.addEventListener("submit", async (evento) => {
 
   await salvaCapo(capo);
   await mostraArmadio();
-  mostraVista(vistaArmadio);
+  tornaAllaSezione();
 });
 
-el("btn-annulla").addEventListener("click", () => mostraVista(vistaArmadio));
+el("btn-annulla").addEventListener("click", tornaAllaSezione);
 
 el("btn-elimina").addEventListener("click", async () => {
   // confirm mostra una finestra con OK / Annulla e restituisce true / false
   if (!confirm("Eliminare questo capo? Non si può annullare.")) return;
   await eliminaCapo(capoAperto.id);
   await mostraArmadio();
-  mostraVista(vistaArmadio);
+  tornaAllaSezione();
 });
 
 el("btn-aggiungi").addEventListener("click", () => apriScheda());
@@ -696,7 +718,8 @@ let sceltiLook = new Set(); // gli id dei capi scelti (Set = set() di Python)
 let urlLook = [];       // indirizzi temporanei delle foto, da liberare come in mostraArmadio
 const urlManichinoLook = []; // quelli delle foto sul manichino (cambiano a ogni tocco)
 
-el("btn-prova-look").addEventListener("click", async () => {
+// Apre "Prova un look a mano" (dalla sezione Oggi o dalla sezione Look)
+async function apriProvaLook() {
   capiLook = await tuttiICapi();
   capiLook.sort((a, b) => CATEGORIE.indexOf(a.categoria) - CATEGORIE.indexOf(b.categoria)); // in ordine di categoria
   sceltiLook = new Set();
@@ -704,7 +727,8 @@ el("btn-prova-look").addEventListener("click", async () => {
   disegnaSceltaCapi();
   aggiornaPunteggio();
   mostraVista(vistaLook);
-});
+}
+el("btn-prova-look").addEventListener("click", apriProvaLook);
 
 // Libera gli indirizzi temporanei delle foto di una lista e la svuota (lista.length = 0 = lista.clear())
 function liberaUrl(lista) {
@@ -808,7 +832,7 @@ el("btn-svuota-look").addEventListener("click", () => {
 el("btn-chiudi-look").addEventListener("click", () => {
   liberaUrl(urlLook);
   liberaUrl(urlManichinoLook);
-  mostraVista(vistaArmadio);
+  tornaAllaSezione();
 });
 
 // ---------- 7b. Proponimi dei look (Fase 6) ----------
@@ -827,25 +851,121 @@ riempiSelect(el("gen-occasione"), OCCASIONI);
 riempiSelect(el("gen-copertura"), Object.keys(COPERTURE));
 riempiSelect(el("gen-strati"), Object.keys(STRATI_SOPRA));
 
-el("btn-genera").addEventListener("click", async () => {
+let lookIniziato = false; // false finché non apro la sezione Look la prima volta
+
+// Ricomincia da capo: rilegge i capi, rimette le risposte di partenza e torna alla prima domanda
+async function iniziaLook() {
   capiGenera = await tuttiICapi();
   capiGenera.sort((a, b) => CATEGORIE.indexOf(a.categoria) - CATEGORIE.indexOf(b.categoria));
   fissiGenera = new Set();
+  for (const id of ["gen-umore", "gen-occasione", "gen-copertura", "gen-strati"]) {
+    el(id).selectedIndex = 0; // la prima risposta di ogni menu ("come sempre", "tutti i giorni"…)
+  }
   el("gen-freddo").value = freddoDiOggi(); // freddo proposto in base al mese
   aggiornaFreddoGenera();
+  el("gen-frase").value = "";
+  el("gen-capito").hidden = true;
+  el("btn-proponi-subito").hidden = true;
   liberaUrl(urlFissi);
   disegnaScelta(el("gen-scelta-fissi"), capiGenera, fissiGenera, urlFissi, aggiornaQuantiFissi);
   aggiornaQuantiFissi();
   svuotaRisultati();
-  mostraPreferiti();
-  mostraRiassuntoGusti();
-  mostraVista(vistaGenera);
-});
+  el("wizard").hidden = false;
+  el("sezione-risultati").hidden = true;
+  vaiAlPasso(0);
+  lookIniziato = true;
+}
 
+// ---------- Le domande, una alla volta ----------
+// Ogni "passo" è una domanda. tipo = quale parte della pagina mostrare:
+//   racconto (scrivo la giornata), scelta (bottoni da un menu), freddo (cursore), fissi (capi in mente)
+const PASSI = [
+  { tipo: "racconto", domanda: "Raccontami la tua giornata", nota: "Facoltativo: scrivi come va oggi e compilo io le risposte." },
+  { tipo: "scelta", domanda: "Come ti senti oggi?", menu: "gen-umore" },
+  { tipo: "scelta", domanda: "Per quale occasione?", menu: "gen-occasione" },
+  { tipo: "scelta", domanda: "Quanto vuoi essere coperta?", menu: "gen-copertura" },
+  { tipo: "scelta", domanda: "Vuoi più strati sopra?", menu: "gen-strati", nota: "La giacca va sempre bene." },
+  { tipo: "freddo", domanda: "Quanto freddo senti oggi?", nota: "Te l'ho proposto in base al mese: spostalo se serve." },
+  { tipo: "fissi", domanda: "Hai già in mente un capo?" },
+];
+let passo = 0; // il numero della domanda che si vede (0 = la prima)
+
+function vaiAlPasso(numero) {
+  passo = numero;
+  const p = PASSI[passo];
+  el("wiz-numero").textContent = `${passo + 1} di ${PASSI.length}`;
+  el("wiz-progresso").style.width = `${((passo + 1) / PASSI.length) * 100}%`; // barra di avanzamento
+  el("wiz-indietro").hidden = passo === 0;
+  el("wiz-domanda").textContent = p.domanda;
+  el("wiz-nota").textContent = p.nota || ""; // || "" = se non c'è la nota, testo vuoto
+  el("wiz-nota").hidden = !p.nota;
+  // Mostro solo la parte di pagina di questo tipo di domanda
+  el("wiz-racconto").hidden = p.tipo !== "racconto";
+  el("wiz-scelte").hidden = p.tipo !== "scelta";
+  el("wiz-freddo").hidden = p.tipo !== "freddo";
+  el("wiz-fissi").hidden = p.tipo !== "fissi";
+  if (p.tipo === "scelta") disegnaScelte(el(p.menu));
+  // Piccola animazione: la domanda nuova entra da destra
+  const corpo = el("wiz-corpo");
+  corpo.classList.remove("entra-destra");
+  void corpo.offsetWidth;
+  corpo.classList.add("entra-destra");
+  window.scrollTo(0, 0);
+}
+
+// Un bottone grande per ogni risposta del menu; quella già scelta è evidenziata.
+// Toccandone uno, la risposta va nel menu (nascosto) e passo alla domanda dopo.
+function disegnaScelte(menu) {
+  const box = el("wiz-scelte");
+  box.innerHTML = "";
+  for (const opzione of menu.options) { // le <option> del menu, come una lista
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "scelta";
+    if (opzione.value === menu.value) b.classList.add("scelta-attiva");
+    b.textContent = opzione.text;
+    b.addEventListener("click", () => {
+      menu.value = opzione.value;
+      vaiAlPasso(passo + 1);
+    });
+    box.append(b);
+  }
+}
+
+el("wiz-indietro").addEventListener("click", () => vaiAlPasso(passo - 1));
+el("btn-wiz-salta").addEventListener("click", () => vaiAlPasso(1));
+el("btn-wiz-freddo").addEventListener("click", () => vaiAlPasso(passo + 1));
+
+// Una parola per ogni livello di freddo, sotto il numero (indice 0 non usato: il cursore va da 1 a 10)
+const PAROLE_FREDDO = ["", "caldissimo", "molto caldo", "caldo", "tiepido", "fresco",
+  "un po' freddo", "freddo", "molto freddo", "gelido", "gelo!"];
 function aggiornaFreddoGenera() {
-  el("gen-valore-freddo").textContent = el("gen-freddo").value;
+  const f = Number(el("gen-freddo").value);
+  el("gen-valore-freddo").textContent = f;
+  el("gen-parola-freddo").textContent = PAROLE_FREDDO[f];
 }
 el("gen-freddo").addEventListener("input", aggiornaFreddoGenera);
+
+// Fine delle domande: nascondo le domande e mostro i look
+function mostraRisultati() {
+  const c = contestoGenera();
+  el("riepilogo-risposte").textContent = [c.umore, c.occasione, `freddo ${c.freddo}/10`].join(" · ");
+  el("wizard").hidden = true;
+  el("sezione-risultati").hidden = false;
+  svuotaRisultati();
+  proponiLook();
+  mostraRiassuntoGusti();
+  window.scrollTo(0, 0);
+}
+
+// "Cambia risposte": torno alla prima domanda vera, con le risposte di prima già evidenziate
+el("btn-cambia-risposte").addEventListener("click", () => {
+  el("sezione-risultati").hidden = true;
+  el("wizard").hidden = false;
+  vaiAlPasso(1);
+});
+el("btn-ricomincia").addEventListener("click", iniziaLook);
+el("btn-proponi-subito").addEventListener("click", mostraRisultati);
 
 // ---------- Fase 9: "Raccontami la tua giornata" (frasi.js) ----------
 // Il modello sul freddo dà una fascia: la trasformo nel valore dello slider (1–10)
@@ -887,14 +1007,16 @@ el("btn-capisci").addEventListener("click", async () => {
     fatto.push(`freddo: ${f.classe} → ${FREDDO_DA_FASCIA[f.classe]}/10 (${Math.round(f.prob * 100)}%)`);
   }
   capito.textContent = fatto.length
-    ? "🧠 Ho capito → " + fatto.join(" · ") + ". Controlla i menu qui sotto."
-    : "🧠 Non ho capito niente di utile: compila tu le domande qui sotto.";
+    ? "🧠 Ho capito → " + fatto.join(" · ") + ". Puoi vedere subito i look, o controllare le risposte una per una."
+    : "🧠 Non ho capito niente di utile: rispondi tu alle domande.";
+  el("btn-proponi-subito").hidden = fatto.length === 0;
+  el("btn-wiz-salta").textContent = fatto.length ? "Controlla le risposte →" : "Rispondo io alle domande →";
 });
 
 // Accanto a "Hai già in mente un capo?" scrivo quanti ne ho scelti
 function aggiornaQuantiFissi() {
   const n = fissiGenera.size; // size = len() di un Set
-  el("gen-quanti-fissi").textContent = n ? `(${n} ${n === 1 ? "scelto" : "scelti"})` : "";
+  el("gen-quanti-fissi").textContent = n ? `${n} ${n === 1 ? "scelto" : "scelti"}.` : "";
 }
 
 // Le risposte alle domande, nel formato che vuole valutaLook
@@ -937,11 +1059,8 @@ function proponiLook() {
   el("btn-altri-look").hidden = false;
 }
 
-// "Proponi look" ricomincia da capo; "Altri look" aggiunge senza togliere quelli già visti
-el("btn-proponi").addEventListener("click", () => {
-  svuotaRisultati();
-  proponiLook();
-});
+// "Proponi i look" (ultima domanda) mostra i look; "Altri look" aggiunge senza togliere quelli già visti
+el("btn-proponi").addEventListener("click", mostraRisultati);
 el("btn-altri-look").addEventListener("click", proponiLook);
 
 // Un paragrafo <p class="..."> con del testo (textContent: il testo resta testo, mai codice HTML)
@@ -1094,19 +1213,20 @@ function aggiornaStella(stella) {
   stella.setAttribute("aria-label", preferito ? "Togli dai preferiti" : "Aggiungi ai preferiti");
 }
 
-// Ridisegna la lista dei preferiti (e aggiorna le stelle dei look proposti)
-function mostraPreferiti() {
+// Ridisegna la sezione Preferiti (e aggiorna le stelle dei look proposti)
+async function mostraPreferiti() {
+  const tutti = await tuttiICapi(); // rileggo i capi: magari ne ho aggiunti o eliminati
   liberaUrl(urlPreferiti);
   const box = el("lista-preferiti");
   box.innerHTML = "";
   const preferiti = leggiPreferiti();
   if (preferiti.length === 0) {
-    box.append(paragrafo("aiuto", "Ancora nessuno: tocca ☆ su un look per salvarlo qui."));
+    box.append(paragrafo("aiuto centrato", "Ancora nessun look preferito: nella sezione Look tocca ☆ su un look per salvarlo qui."));
   }
   // [...lista].reverse() = lista[::-1]: i più recenti in alto
   for (const p of [...preferiti].reverse()) {
     // I capi del look (un capo eliminato dall'armadio non si trova più: lo salto)
-    const capi = p.ids.map((id) => capiGenera.find((c) => c.id === id)).filter(Boolean);
+    const capi = p.ids.map((id) => tutti.find((c) => c.id === id)).filter(Boolean);
     // Il punteggio lo ricalcolo con le risposte di quando l'ho salvato
     const esito = valutaLook(capi, p.contesto);
     let sottotitolo = `${p.contesto.occasione}, freddo ${p.contesto.freddo}`;
@@ -1117,12 +1237,41 @@ function mostraPreferiti() {
   document.querySelectorAll("#gen-risultati .stella").forEach(aggiornaStella);
 }
 
-el("btn-chiudi-genera").addEventListener("click", () => {
-  liberaUrl(urlFissi);
-  liberaUrl(urlRisultati);
-  liberaUrl(urlPreferiti);
-  mostraVista(vistaArmadio);
+// ---------- Sezione "Oggi" e barra delle sezioni in basso ----------
+
+// Saluto in base all'ora, data di oggi e un piccolo riepilogo dell'armadio
+async function aggiornaOggi() {
+  const ora = new Date().getHours(); // 0–23
+  const saluto = ora < 13 ? "Buongiorno" : ora < 18 ? "Buon pomeriggio" : "Buonasera";
+  vistaOggi.querySelector(".titolo-vista").textContent = saluto;
+  if (vistaAttuale === vistaOggi) el("titolo-barra").textContent = saluto;
+  // toLocaleDateString scrive la data in italiano, es. "lunedì 7 dicembre"
+  el("oggi-data").textContent = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+  const capi = await tuttiICapi();
+  const sporchi = capi.filter((c) => c.inLavatrice).length;
+  let info = capi.length === 1 ? "Nel tuo armadio c'è 1 capo." : `Nel tuo armadio ci sono ${capi.length} capi.`;
+  if (sporchi) info += ` 🧺 ${sporchi} in lavatrice.`;
+  el("oggi-info").textContent = info;
+}
+
+// Apre una sezione della barra in basso
+async function apriSezione(id) {
+  if (id === "vista-oggi") await aggiornaOggi();
+  if (id === "vista-genera" && !lookIniziato) await iniziaLook(); // la prima volta parto dalle domande
+  if (id === "vista-preferiti") await mostraPreferiti();
+  mostraVista(el(id));
+}
+for (const b of document.querySelectorAll(".scheda")) {
+  b.addEventListener("click", () => apriSezione(b.dataset.vista));
+}
+
+// I tre bottoni grandi di "Oggi"
+el("btn-oggi-outfit").addEventListener("click", async () => {
+  await iniziaLook(); // sempre dalla prima domanda
+  mostraVista(vistaGenera);
 });
+el("btn-oggi-capo").addEventListener("click", () => apriScheda());
+el("btn-oggi-prova").addEventListener("click", apriProvaLook);
 
 // ---------- 8. Backup ----------
 // Il backup è un file JSON con tutti i capi. Le foto dentro un JSON devono diventare testo:
@@ -1274,5 +1423,7 @@ async function sistemaColori() {
   if (aggiornati > 0) await mostraArmadio();
 }
 
+// All'apertura si vede la sezione "Oggi"
+apriSezione("vista-oggi");
 // .then(f) = "quando hai finito, chiama f": prima la galleria, poi le sistemazioni in silenzio
 mostraArmadio().then(sistemaColori).then(completaPalette);

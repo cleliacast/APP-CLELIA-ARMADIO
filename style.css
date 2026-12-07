@@ -149,7 +149,8 @@ button:active {
 }
 
 main {
-  padding: 12px 16px 110px; /* spazio in basso per il bottone "+" */
+  /* spazio in basso per la barra delle sezioni e il bottone "+" */
+  padding: 12px 16px calc(150px + env(safe-area-inset-bottom));
   max-width: 700px;
   margin: 0 auto;
 }
@@ -197,7 +198,8 @@ select, input:not([type="range"]), textarea {
 .bottone-tondo {
   position: fixed;
   right: 20px;
-  bottom: calc(20px + env(safe-area-inset-bottom));
+  bottom: calc(80px + env(safe-area-inset-bottom)); /* sopra la barra delle sezioni */
+  z-index: 5;
   width: 60px;
   height: 60px;
   border: none;
@@ -519,17 +521,6 @@ input[type="range"] {
 }
 
 /* ---------- Proponimi dei look (Fase 6) ---------- */
-/* Riquadro "Hai già in mente un capo?" che si apre e si chiude */
-.in-mente {
-  margin-bottom: 12px;
-  padding: 10px 12px;
-  border-radius: var(--raggio);
-  background: var(--card);
-}
-.in-mente summary {
-  font-weight: 600;
-  font-size: 0.95rem;
-}
 /* Elenco dei look: una card sotto l'altra */
 .lista-look {
   display: flex;
@@ -586,13 +577,6 @@ input[type="range"] {
 .look summary {
   opacity: 0.7;
 }
-.preferiti {
-  margin-top: 24px;
-}
-.preferiti h2 {
-  font-size: 1.1rem;
-  margin-bottom: 8px;
-}
 
 /* ---------- Manichino (Fase 7) ---------- */
 /* Il riquadro del manichino: largo il doppio che alto (come il viewBox 100 × 200 dell'SVG).
@@ -632,21 +616,6 @@ input[type="range"] {
   opacity: 0.2;
 }
 
-/* ===== Fase 9: "Raccontami la tua giornata" ===== */
-.racconto {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-.racconto label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-weight: 600;
-  font-size: 0.95rem;
-}
-
 /* ===== Fase 10: voti sotto i look e "Cosa ho imparato" ===== */
 .voti {
   margin: 8px 0;
@@ -681,4 +650,237 @@ input[type="range"] {
 }
 .imparato p {
   margin: 4px 0;
+}
+
+/* ===== Barra delle sezioni in basso (come nelle app Apple) ===== */
+.schede {
+  position: fixed; /* sempre in fondo allo schermo, anche quando scorro */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr); /* 4 colonne uguali */
+  /* sotto: lo spazio della "barretta" dell'iPhone */
+  padding: 6px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  background: var(--vetro);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-top: 0.5px solid var(--bordo);
+}
+.scheda {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--testo-tenue);
+  font-size: 11px;
+  font-weight: 500;
+}
+.scheda svg {
+  width: 26px;
+  height: 26px;
+  fill: none;               /* icone solo a linee... */
+  stroke: currentColor;     /* ...del colore del testo */
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Sezione aperta: colorata e con l'icona piena */
+.scheda.attiva {
+  color: var(--colore-principale);
+}
+.scheda.attiva svg {
+  fill: var(--colore-chiaro);
+}
+.scheda:active {
+  transform: none; /* niente "abbassamento" sulle schede: come iOS */
+}
+
+/* ===== Sezione "Oggi" ===== */
+.sottotitolo {
+  margin-top: -6px;
+  color: var(--testo-tenue);
+  font-size: 1.05rem;
+}
+.sottotitolo::first-letter {
+  text-transform: uppercase; /* "domenica 7 dicembre" → "Domenica 7 dicembre" */
+}
+.domanda-grande {
+  margin: 26px 0 14px;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.scelte-oggi {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* Le grandi card con icona + titolo + spiegazione */
+.card-scelta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px;
+  border: none;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--ombra);
+  text-align: left;
+}
+.card-scelta b {
+  display: block;
+  font-size: 1.1rem;
+}
+.card-scelta small {
+  display: block;
+  margin-top: 2px;
+  color: var(--testo-tenue);
+  font-size: 0.88rem;
+}
+.icona-scelta {
+  display: grid;
+  place-items: center; /* emoji al centro del quadratino */
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--colore-chiaro);
+  font-size: 1.7rem;
+}
+/* La scelta principale (outfit) è colorata */
+.card-scelta.principale {
+  background: var(--colore-principale);
+  color: white;
+  box-shadow: 0 8px 22px rgba(181, 131, 141, 0.45);
+}
+.card-scelta.principale small {
+  color: rgba(255, 255, 255, 0.85);
+}
+.card-scelta.principale .icona-scelta {
+  background: rgba(255, 255, 255, 0.25);
+}
+.centrato {
+  text-align: center;
+}
+#oggi-info {
+  margin-top: 24px;
+  line-height: 1.6;
+}
+.centrato-blocco {
+  display: block;
+  text-decoration: none;
+  margin: 24px auto 0;
+  text-align: center;
+}
+
+/* ===== Domande una alla volta ===== */
+.wizard-testa {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 28px;
+}
+.wizard-testa .link {
+  text-decoration: none;
+}
+.wizard-testa .aiuto {
+  margin: 0;
+}
+/* Barra di avanzamento: un binario chiaro con dentro la parte colorata */
+.progresso {
+  height: 6px;
+  margin: 8px 0 4px;
+  border-radius: 3px;
+  background: var(--colore-chiaro);
+  overflow: hidden;
+}
+#wiz-progresso {
+  height: 100%;
+  width: 0;
+  border-radius: 3px;
+  background: var(--colore-principale);
+  transition: width 0.35s ease; /* si allunga piano */
+}
+#wiz-corpo .domanda-grande {
+  margin-bottom: 6px;
+}
+#wiz-nota:empty {
+  display: none;
+}
+.passo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+/* I bottoni delle risposte: uno sotto l'altro, grandi da toccare */
+.scelta {
+  width: 100%;
+  padding: 16px 18px;
+  border: 1.5px solid transparent;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--ombra);
+  text-align: left;
+  font-size: 1.05rem;
+}
+.scelta::first-letter {
+  text-transform: uppercase;
+}
+.scelta-attiva {
+  border-color: var(--colore-principale);
+  background: var(--colore-chiaro);
+  font-weight: 600;
+}
+/* Il numero grande del freddo */
+.freddo-grande {
+  text-align: center;
+  font-size: 3.4rem;
+  font-weight: 800;
+  color: var(--colore-principale);
+  line-height: 1.1;
+}
+.freddo-grande span {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--testo-tenue);
+}
+#gen-parola-freddo {
+  margin: 0 0 6px;
+}
+.estremi {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 0.85rem;
+  color: var(--testo-tenue);
+}
+.passo .bottone-largo {
+  margin-bottom: 0;
+}
+/* "Proponi i look" resta visibile in basso mentre scorro i capi (sopra la barra delle sezioni) */
+.bottone-fisso {
+  position: sticky;
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  z-index: 2;
+  box-shadow: 0 6px 18px rgba(181, 131, 141, 0.55);
+}
+/* Riepilogo delle risposte sopra i look */
+.riepilogo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: var(--raggio);
+  background: var(--colore-chiaro);
+  font-size: 0.9rem;
 }
