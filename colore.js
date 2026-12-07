@@ -13,7 +13,7 @@ const K = 4;               // quanti gruppi (colori) cerca k-means (uno in più 
 const ITERAZIONI = 20;     // numero massimo di giri di k-means
 // Versione del metodo di analisi: quando lo miglioro aumento il numero,
 // e l'app ricalcola i colori dei capi analizzati con il metodo vecchio.
-const VERSIONE_COLORE = 3;
+const VERSIONE_COLORE = 4;
 const QUOTA_MINIMA = 8;    // i colori sotto l'8% della foto li ignoro (cuciture, ombre, bottoni…)
 // Saturazione (in Lab si chiama "croma": quanto un colore è vivo, 0 = grigio puro).
 // Sotto questa soglia il colore è "neutro" (nero / grigio / bianco), sopra è un colore vero.
@@ -40,6 +40,8 @@ const COLORI_RIFERIMENTO = {
   bordeaux: ["#6d1a2b", "#8a2337"],
   rosa: ["#f2a7bb", "#e06c9f", "#f6d1d9"],
   verde: ["#2e7d32", "#6b7d3a", "#9ccc65", "#1f4d3a"],
+  // nome con lo spazio: in JavaScript la chiave va tra virgolette (in Python lo è sempre)
+  "verde militare": ["#3f4236", "#4b5320", "#5a5c48", "#6b6b55", "#787a66"],
   giallo: ["#f2d13a", "#f5e38c"],
   arancione: ["#ee7b30", "#d9652b"],
   viola: ["#6a3d9a", "#b39ddb"],

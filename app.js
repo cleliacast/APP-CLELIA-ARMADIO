@@ -24,7 +24,7 @@ const CATEGORIE = [
 const FANTASIE = ["tinta unita", "righe", "quadri", "fiori", "pois", "animalier", "geometrica", "altro"];
 const STRATI = ["base", "intermedio", "esterno"];
 const COLORI = ["nero", "bianco", "grigio", "beige", "marrone", "blu", "azzurro", "celeste", "rosso",
-  "rosa", "verde", "giallo", "arancione", "viola", "bordeaux", "jeans", "oro", "argento"];
+  "rosa", "verde", "verde militare", "giallo", "arancione", "viola", "bordeaux", "jeans", "oro", "argento"];
 const TESSUTI = ["cotone", "lana", "lino", "seta", "jeans", "pelle", "ecopelle", "poliestere",
   "viscosa", "cashmere", "velluto", "pile", "maglia"];
 const TONALITA = ["chiaro", "medio", "scuro"];
