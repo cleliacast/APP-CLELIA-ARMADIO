@@ -29,7 +29,6 @@ const CATEGORIE = [
   "cappotti", "borse", "calze/collant", "sciarpe", "cappelli", "guanti",
 ];
 const FANTASIE = ["tinta unita", "righe", "quadri", "fiori", "pois", "animalier", "geometrica", "altro"];
-const STRATI = ["base", "intermedio", "esterno"];
 const COLORI = ["nero", "bianco", "grigio", "beige", "marrone", "blu", "azzurro", "celeste", "rosso",
   "rosa", "verde", "verde militare", "giallo", "arancione", "viola", "bordeaux", "jeans", "oro", "argento"];
 const TESSUTI = ["cotone", "lana", "lino", "seta", "jeans", "pelle", "ecopelle", "poliestere",
@@ -38,20 +37,13 @@ const TONALITA = ["chiaro", "medio", "scuro"];
 const MANICHE = ["senza maniche", "corte", "tre quarti", "lunghe"];
 const TEXTURE = ["liscia", "a coste", "lavorata a maglia", "trapuntata", "pelosa", "lucida", "opaca", "stropicciata"];
 
-// Categorie per cui ha senso lo strato (si mettono una sopra l'altra sul busto)
-const CON_STRATO = ["maglie", "top", "camicie", "polo", "felpe", "maglioni", "vestiti", "giacche", "cappotti"];
 // Categorie per cui ha senso la lunghezza delle maniche
 const CON_MANICHE = ["maglie", "maglie intime", "top", "camicie", "polo", "felpe", "maglioni", "vestiti"];
 // Le categorie senza calore (borse, scarpe) sono nella lista SENZA_CALORE di stile.js
-// Strato proposto in automatico quando scelgo la categoria (le maglie no: possono essere base o intermedio)
-// { chiave: valore } = dizionario Python
-const STRATO_PROPOSTO = {
-  top: "base", camicie: "base", polo: "base", vestiti: "base",
-  felpe: "intermedio", maglioni: "intermedio", giacche: "esterno", cappotti: "esterno",
-};
 
 // I nomi dei campi del modulo che finiscono nella scheda del capo
-const CAMPI = ["categoria", "colore", "tonalita", "colore2", "tonalita2", "tessuto", "texture", "fantasia", "maniche", "strato", "comePorto", "calore", "note"];
+const CAMPI = ["categoria", "colore", "tonalita", "colore2", "tonalita2", "tessuto", "texture", "fantasia", "maniche", "calore", "note"];
+// (strato e comePorto non sono qui: vengono dal menu "Come lo metto?", vedi il salvataggio)
 
 // Il secondo colore viene proposto solo se copre almeno questa percentuale del capo
 const QUOTA_SECONDO_COLORE = 15;
@@ -83,6 +75,7 @@ let paletteScelta = [];       // i colori trovati nella foto della scheda aperta
 let coloreAutomatico = false; // true = il colore nel menu l'ha messo l'app (posso cambiarlo io)
 let tipoAutomatico = false;     // come sopra, per la categoria proposta dall'IA (Fase 8)
 let manicheAutomatiche = false; // e per le maniche proposte dall'IA
+let modoAutomatico = false;     // "Come lo metto?" proposto dalla categoria (cambia se cambia la categoria)
 
 // ---------- 4. Preparazione della pagina ----------
 
@@ -125,14 +118,14 @@ const FILTRO_LAVATRICE = "__lavatrice__";
 filtro.add(new Option("🧺 In lavatrice", FILTRO_LAVATRICE), 1);
 riempiSelect(form.elements.categoria, CATEGORIE, "— scegli —");
 riempiSelect(form.elements.fantasia, FANTASIE, "—");
-riempiSelect(form.elements.strato, STRATI, "—");
 riempiSelect(form.elements.tonalita, TONALITA, "—");
 riempiSelect(form.elements.tonalita2, TONALITA, "—");
 riempiSelect(form.elements.maniche, MANICHE, "—");
-// "Come lo porto?": testo visibile diverso dal valore salvato (es. "sotto").
+// "Come lo metto?": testo visibile diverso dal valore salvato (es. "base-sotto").
 // Object.entries(d) = d.items() di Python; [codice, testo] spacchetta la coppia come in un for Python
-for (const [codice, testo] of Object.entries(COME_PORTO)) {
-  form.elements.comePorto.add(new Option(testo, codice));
+form.elements.modo.add(new Option("—", "")); // vuoto finché non scelgo la categoria
+for (const [codice, testo] of Object.entries(MODI_SOPRA)) {
+  form.elements.modo.add(new Option(testo, codice));
 }
 menuConAltro(form.elements.colore, COLORI, "il colore");
 menuConAltro(form.elements.colore2, COLORI, "il secondo colore");
@@ -366,6 +359,8 @@ function apriScheda(capo = null) {
       if (campo.tagName === "SELECT") assicuraOpzione(campo, capo[nome]);
       campo.value = capo[nome] ?? "";
     }
+    // "Come lo metto?" si ricava da strato + comePorto (anche per i capi salvati prima di questo menu)
+    form.elements.modo.value = CAPI_SOPRA.includes(capo.categoria) ? modoDi(capo) : "";
     // La casella di spunta non usa .value ma .checked (true/false).
     // Nei capi vecchi inLavatrice non esiste (undefined): !! lo trasforma in false
     form.elements.inLavatrice.checked = !!capo.inLavatrice;
@@ -381,6 +376,7 @@ function apriScheda(capo = null) {
   coloreAutomatico = false;
   tipoAutomatico = false;
   manicheAutomatiche = false;
+  modoAutomatico = false;
   el("tipo-trovato").hidden = true; // l'IA parte solo quando scelgo una foto nuova
   mostraColoriTrovati();
   // Capo senza colori, o analizzato con un metodo vecchio: li calcolo ora (senza cambiare il colore scelto)
@@ -402,21 +398,25 @@ function mostraAnteprima(foto) {
   el("testo-foto").hidden = !!foto; // !!x = bool(x)
 }
 
-// Mostra o nasconde strato e calore in base alla categoria scelta.
-// includes = "in" di Python:  categoria in CON_STRATO
+// Mostra o nasconde "Come lo metto?", maniche e calore in base alla categoria scelta.
+// includes = "in" di Python:  categoria in CAPI_SOPRA
 function aggiornaCampiCategoria() {
   const categoria = form.elements.categoria.value;
-  el("campo-strato").hidden = !CON_STRATO.includes(categoria);
+  el("campo-modo").hidden = !CAPI_SOPRA.includes(categoria);
   el("campo-maniche").hidden = !CON_MANICHE.includes(categoria);
-  el("campo-come-porto").hidden = !CAPI_SOPRA.includes(categoria);
   el("campo-calore").hidden = SENZA_CALORE.includes(categoria);
 }
 
 // Da chiamare quando la categoria cambia (a mano o dall'IA)
 function dopoCambioCategoria() {
-  // Se lo strato è ancora vuoto, propongo quello tipico della categoria
-  const proposto = STRATO_PROPOSTO[form.elements.categoria.value]; // undefined (≈ None) se manca
-  if (proposto && !form.elements.strato.value) form.elements.strato.value = proposto;
+  // Se "Come lo metto?" è ancora vuoto, propongo quello tipico della categoria
+  // (es. maglioni -> "da solo o sopra un altro capo", top -> "a pelle, da solo o sotto")
+  const categoria = form.elements.categoria.value;
+  // (anche se l'aveva proposto l'app per la categoria di prima, es. l'IA cambia "top" in "maglioni")
+  if (CAPI_SOPRA.includes(categoria) && (!form.elements.modo.value || modoAutomatico)) {
+    form.elements.modo.value = modoDi({ categoria });
+    modoAutomatico = true;
+  }
   aggiornaCampiCategoria();
 }
 
@@ -425,6 +425,7 @@ form.elements.categoria.addEventListener("change", () => {
   dopoCambioCategoria();
 });
 form.elements.maniche.addEventListener("change", () => (manicheAutomatiche = false));
+form.elements.modo.addEventListener("change", () => (modoAutomatico = false)); // l'ho scelto io
 
 // Il numero accanto allo slider del calore
 function aggiornaCalore() {
@@ -634,10 +635,17 @@ form.addEventListener("submit", async (evento) => {
   }
   capo.palette = paletteScelta;
   capo.versionePalette = VERSIONE_COLORE;
-  // I campi nascosti non contano: niente strato, e calore 0 (una borsa non scalda)
-  if (el("campo-strato").hidden) capo.strato = "";
+  // Strato e regola: per i capi di sopra dal menu "Come lo metto?"
+  // ([a, b] = funzione() spacchetta come una tupla Python: a, b = funzione());
+  // per gli altri (vestiti, giacche, cappotti, maglie intime…) lo strato tipico della categoria
+  if (CAPI_SOPRA.includes(capo.categoria)) {
+    [capo.strato, capo.comePorto] = daModo(form.elements.modo.value || modoDi(capo));
+  } else {
+    capo.strato = STRATO_DI_SOLITO[capo.categoria] || "";
+    capo.comePorto = "";
+  }
+  // I campi nascosti non contano: niente maniche, e calore 0 (una borsa non scalda)
   if (el("campo-maniche").hidden) capo.maniche = "";
-  if (el("campo-come-porto").hidden) capo.comePorto = "";
   if (el("campo-calore").hidden) capo.calore = 0;
 
   if (capoAperto) {

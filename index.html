@@ -148,13 +148,10 @@
         <select name="maniche"></select>
       </label>
 
-      <label id="campo-strato">Strato
-        <select name="strato"></select>
-      </label>
-
-      <!-- Solo per i capi di sopra: si può mettere da solo, solo sotto un altro capo, o solo da solo -->
-      <label id="campo-come-porto">Come lo porto?
-        <select name="comePorto"></select>
+      <!-- Solo per i capi di sopra: un menu solo che decide strato (base/intermedio) e regola
+           (solo sotto, solo da solo, solo sopra…). Per gli altri capi lo strato lo decide la categoria. -->
+      <label id="campo-modo">Come lo metto?
+        <select name="modo"></select>
       </label>
 
       <label id="campo-calore"><span>Calore: <output id="valore-calore">2</output> / 5</span>

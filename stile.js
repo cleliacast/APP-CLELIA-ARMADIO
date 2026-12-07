@@ -69,13 +69,35 @@ const COPERTURE = {
   "tanto (maniche lunghe, gambe coperte)": [5, 6],
 };
 
-// "Come lo porto?" (solo per i capi di sopra): codice salvato nel capo -> testo del menu.
-// "" (anche nei capi vecchi, che non hanno il campo) = da solo o sotto un altro capo.
-const COME_PORTO = {
-  "": "da solo o sotto un altro capo",
-  sotto: "solo sotto un altro capo (es. maglietta calda)",
-  solo: "solo da solo (troppo bello per coprirlo)",
+// "Come lo metto?" (solo per i capi di sopra): UN menu che decide sia lo strato sia la regola.
+// valore del menu -> testo. Il valore è "strato" oppure "strato-regola":
+//   regola "sotto" = solo sotto un altro capo; "solo" = niente sopra e niente sotto;
+//   "sopra" = solo sopra un altro capo. Senza regola = va bene sia da solo sia con altri capi.
+// Giacca e cappotto si possono aggiungere sempre: per queste regole non contano.
+// Nel capo salvo due campi: strato ("base"/"intermedio") e comePorto ("", "sotto", "solo", "sopra").
+const MODI_SOPRA = {
+  "base-sotto": "a pelle, solo sotto un altro capo (es. maglietta calda)",
+  "base": "a pelle, da solo o sotto un altro capo",
+  "base-solo": "solo da solo: niente sopra e niente sotto (es. top bello)",
+  "intermedio": "da solo o sopra un altro capo (es. maglione)",
+  "intermedio-sopra": "solo sopra un altro capo (es. cardigan, camicia aperta)",
 };
+
+// Dal capo al valore del menu (i capi vecchi possono non avere strato o comePorto)
+function modoDi(capo) {
+  let strato = capo.strato || STRATO_DI_SOLITO[capo.categoria] || "base";
+  if (strato === "esterno") strato = "intermedio"; // es. una felpa segnata "esterno" nei capi vecchi
+  const valore = capo.comePorto ? `${strato}-${capo.comePorto}` : strato;
+  // "x in oggetto" = chiave in dizionario, come in Python. Combinazioni non previste: solo lo strato
+  return valore in MODI_SOPRA ? valore : strato;
+}
+
+// Dal valore del menu a [strato, regola]: "base-sotto" -> ["base", "sotto"], "base" -> ["base", ""]
+// (split("-") = split("-") di Python; "= ''" è il valore se il pezzo manca)
+function daModo(valore) {
+  const [strato, regola = ""] = valore.split("-");
+  return [strato, regola];
+}
 
 // Livello di un capo sul busto: 0 base, 1 intermedio, 2 esterno (per sapere chi sta sopra a chi)
 const LIVELLO_STRATO = { base: 0, intermedio: 1, esterno: 2 };
@@ -166,11 +188,19 @@ function regolaCompletezza(capi) {
     }
   }
 
-  // "Come lo porto?": è coperto un capo se sopra c'è un capo di sopra (maglia, maglione…)
+  // "Come lo metto?": un capo è coperto se sopra c'è un capo di sopra (maglia, maglione…)
   // di strato più alto. La giacca non conta: quella me la tolgo quando entro.
+  // Ha qualcosa sotto se c'è un capo di sopra (o una maglia intima) di strato più basso.
   const coperto = (c) => capi.some((x) => x !== c && CAPI_SOPRA.includes(x.categoria)
     && livelloStrato(x) > livelloStrato(c));
+  const haSotto = (c) => capi.some((x) => x !== c
+    && (CAPI_SOPRA.includes(x.categoria) || x.categoria === "maglie intime")
+    && livelloStrato(x) < livelloStrato(c));
   for (const c of capi) {
+    if (c.comePorto === "sopra" && !haSotto(c)) {
+      voto -= 40;
+      motivi.push(`${nomeCapo(c)}: si porta solo sopra un altro capo`);
+    }
     if (c.comePorto === "sotto" && !coperto(c)) {
       voto -= 40;
       motivi.push(`${nomeCapo(c)}: si porta solo sotto un altro capo`);

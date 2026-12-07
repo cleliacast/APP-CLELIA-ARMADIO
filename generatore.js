@@ -77,9 +77,9 @@ function lookACaso(gruppi, fissi, freddo, aStrati) {
     // Il capo di sopra: uno solo, a caso. Se ne ho in mente più di uno, li metto tutti
     // (look.push(...lista) = look.extend(lista) di Python)
     const sopraInMente = gruppi.sopra.filter((c) => fissi.has(c.id));
-    // "Come lo porto?": i capi "solo sotto" (es. maglietta calda) non possono stare da soli,
-    // quelli "solo da solo" (troppo belli) non vanno sotto un altro capo
-    const daSoli = gruppi.sopra.filter((c) => c.comePorto !== "sotto");
+    // "Come lo metto?": i capi "solo sotto" (es. maglietta calda) e "solo sopra" (es. cardigan)
+    // non possono stare da soli; quelli "solo da solo" (troppo belli) non vanno sotto un altro capo
+    const daSoli = gruppi.sopra.filter((c) => c.comePorto !== "sotto" && c.comePorto !== "sopra");
     if (sopraInMente.length) look.push(...sopraInMente);
     // Con "sì" provo gli strati nel 70% dei look; nel restante 30% un capo qualunque da solo
     // (anche un maglione intermedio senza niente sotto), così il punteggio sceglie tra le due cose.
