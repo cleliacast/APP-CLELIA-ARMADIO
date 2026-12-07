@@ -16,13 +16,15 @@
 // Fase 6: il generatore di outfit.
 //  - schermata "Proponimi dei look": domande, look proposti (generaLook in generatore.js),
 //    "Altri look" e look preferiti ⭐ (salvati in localStorage e nel backup)
+// Fase 7: il manichino.
+//  - ogni look si vede indossato da una sagoma (creaManichino in manichino.js)
 // Le funzioni del database (tuttiICapi, salvaCapo, …) sono in db.js,
 // quelle del colore (analizzaColori) in colore.js, quelle dello stile (valutaLook) in stile.js.
 
 // ---------- 1. Liste fisse (come costanti in Python) ----------
 // [ ... ] in JavaScript è un "array", l'equivalente della lista Python
 const CATEGORIE = [
-  "maglie", "top", "camicie", "polo", "felpe", "maglioni",
+  "maglie", "maglie intime", "top", "camicie", "polo", "felpe", "maglioni",
   "pantaloni", "pantaloncini", "gonne", "vestiti", "scarpe", "giacche",
   "cappotti", "borse", "calze/collant", "sciarpe", "cappelli", "guanti",
 ];
@@ -39,7 +41,7 @@ const TEXTURE = ["liscia", "a coste", "lavorata a maglia", "trapuntata", "pelosa
 // Categorie per cui ha senso lo strato (si mettono una sopra l'altra sul busto)
 const CON_STRATO = ["maglie", "top", "camicie", "polo", "felpe", "maglioni", "vestiti", "giacche", "cappotti"];
 // Categorie per cui ha senso la lunghezza delle maniche
-const CON_MANICHE = ["maglie", "top", "camicie", "polo", "felpe", "maglioni", "vestiti"];
+const CON_MANICHE = ["maglie", "maglie intime", "top", "camicie", "polo", "felpe", "maglioni", "vestiti"];
 // Le categorie senza calore (borse, scarpe) sono nella lista SENZA_CALORE di stile.js
 // Strato proposto in automatico quando scelgo la categoria (le maglie no: possono essere base o intermedio)
 // { chiave: valore } = dizionario Python
@@ -505,6 +507,7 @@ el("btn-aggiungi").addEventListener("click", () => apriScheda());
 let capiLook = [];      // tutti i capi dell'armadio, letti quando apro la schermata
 let sceltiLook = new Set(); // gli id dei capi scelti (Set = set() di Python)
 let urlLook = [];       // indirizzi temporanei delle foto, da liberare come in mostraArmadio
+const urlManichinoLook = []; // quelli delle foto sul manichino (cambiano a ogni tocco)
 
 el("btn-prova-look").addEventListener("click", async () => {
   capiLook = await tuttiICapi();
@@ -570,6 +573,7 @@ function aggiornaPunteggio() {
   el("valore-freddo").textContent = freddo;
   const box = el("risultato-look");
   const scelti = capiLook.filter((c) => sceltiLook.has(c.id));
+  liberaUrl(urlManichinoLook); // il manichino lo ridisegno da capo: le foto vecchie non servono più
 
   if (scelti.length === 0) {
     box.innerHTML = "<p class='aiuto'>Nessun capo scelto.</p>";
@@ -585,6 +589,8 @@ function aggiornaPunteggio() {
   for (const c of esito.consigli) html += `<p class="consiglio">💡 ${pulisci(c)}</p>`;
   for (const a of esito.avvisi) html += `<p class="avviso">🧺 ${pulisci(a)}</p>`;
   box.innerHTML = html;
+  // Il manichino con i capi scelti, sotto al punteggio (after = "mettilo subito dopo questo elemento")
+  box.querySelector(".punteggio").after(creaManichino(scelti, urlManichinoLook));
 }
 
 // L'elenco delle regole con voto e motivi, come HTML (lo uso anche per i look proposti)
@@ -612,7 +618,11 @@ el("btn-svuota-look").addEventListener("click", () => {
   disegnaSceltaCapi(); // ridisegno, così spariscono i bordi dei capi scelti
   aggiornaPunteggio();
 });
-el("btn-chiudi-look").addEventListener("click", () => mostraVista(vistaArmadio));
+el("btn-chiudi-look").addEventListener("click", () => {
+  liberaUrl(urlLook);
+  liberaUrl(urlManichinoLook);
+  mostraVista(vistaArmadio);
+});
 
 // ---------- 7b. Proponimi dei look (Fase 6) ----------
 // Rispondo alle domande; generaLook (in generatore.js) costruisce i look e li ordina per punteggio.
@@ -707,7 +717,7 @@ function paragrafo(classe, testo) {
   return p;
 }
 
-// La card di un look: punteggio, stella dei preferiti, foto dei capi, consigli, avvisi e "perché".
+// La card di un look: punteggio, stella dei preferiti, manichino, foto dei capi, consigli, avvisi e "perché".
 // Riceve un oggetto con i parametri, come una funzione Python chiamata con parametri per nome:
 //   cardLook({capi, esito, contesto, urls, sottotitolo, ids})
 // ids = gli id da salvare nei preferiti (di solito quelli dei capi; per i preferiti, quelli salvati)
@@ -733,7 +743,10 @@ function cardLook({ capi, esito, contesto, urls, sottotitolo = "", ids = capi.ma
   });
   testa.append(stella);
 
-  // Le foto dei capi una accanto all'altra
+  // Il look indossato dal manichino (Fase 7)
+  const manichino = creaManichino(capi, urls);
+
+  // Sotto, le foto dei capi una accanto all'altra (utili per le foto con lo sfondo)
   const foto = document.createElement("div");
   foto.className = "look-foto";
   for (const capo of capi) {
@@ -743,7 +756,7 @@ function cardLook({ capi, esito, contesto, urls, sottotitolo = "", ids = capi.ma
     if (capo.inLavatrice) img.className = "sporco";
     foto.append(img);
   }
-  card.append(testa, foto);
+  card.append(testa, manichino, foto);
 
   for (const c of esito.consigli) card.append(paragrafo("consiglio", "💡 " + c));
   for (const a of esito.avvisi) card.append(paragrafo("avviso", "🧺 " + a));

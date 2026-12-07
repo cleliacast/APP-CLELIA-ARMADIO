@@ -164,7 +164,8 @@
   <!-- Scelgo io i capi toccandoli; l'app calcola il punteggio con le regole di stile.js -->
   <main id="vista-look" hidden>
     <h2>Prova un look</h2>
-    <p class="aiuto">Tocca i capi da mettere insieme: il punteggio si aggiorna subito.</p>
+    <p class="aiuto">Tocca i capi da mettere insieme: il punteggio si aggiorna subito.
+      Sul manichino, tocca un capo per renderlo trasparente e vedere cosa c'è sotto.</p>
 
     <div class="domande">
       <label>Quanto freddo senti oggi: <output id="valore-freddo">5</output> / 10
@@ -232,11 +233,12 @@
   </main>
 
   <!-- Gli script vanno in fondo: così quando partono, la pagina HTML è già stata creata.
-       db.js, colore.js, stile.js e generatore.js prima di app.js, perché app.js usa le loro funzioni. -->
+       db.js, colore.js, stile.js, generatore.js e manichino.js prima di app.js, perché app.js usa le loro funzioni. -->
   <script src="db.js"></script>
   <script src="colore.js"></script>
   <script src="stile.js"></script>
   <script src="generatore.js"></script>
+  <script src="manichino.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

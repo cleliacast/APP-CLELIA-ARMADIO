@@ -1,7 +1,10 @@
 // ===== generatore.js: propone look completi (Fase 6) =====
 // Idea: "prova tante combinazioni a caso e tieni le migliori" (metodo Monte Carlo).
 //  1. costruisco a caso tanti look che rispettano la struttura:
-//     (sopra + sotto, oppure vestito) + scarpe + borsa, e a volte strati e accessori
+//     (sopra + sotto, oppure vestito) + scarpe + borsa, e a volte strati e accessori.
+//     Sul busto UN solo capo "di sopra" (niente maglia sopra maglia): col freddo si aggiungono
+//     una maglia intima sotto e una giacca o un cappotto sopra.
+//     Due capi di sopra solo se li ho scelti io in "Hai già in mente un capo?".
 //  2. ognuno riceve il punteggio di valutaLook (stile.js)
 //  3. tengo i migliori, saltando quelli quasi uguali tra loro o a quelli già proposti
 // Provare TUTTE le combinazioni sarebbe troppo lento (10 maglie × 8 pantaloni × 6 scarpe × …),
@@ -29,8 +32,11 @@ function gruppiDiCapi(capi) {
     vestiti: di(["vestiti"]),
     sopra: di(CAPI_SOPRA),
     gambe: capi.filter((c) => ZONA[c.categoria] === "gambe"),
-    intermedio: capi.filter((c) => ZONA[c.categoria] === "busto" && stratoDi(c) === "intermedio"),
-    esterno: capi.filter((c) => ZONA[c.categoria] === "busto" && stratoDi(c) === "esterno"),
+    intime: di(["maglie intime"]),
+    // Esterno: giacche, cappotti (o altro con strato "esterno"), ma non i capi di sopra:
+    // una felpa segnata "esterno" resta un capo di sopra, non va sopra un'altra maglia
+    esterno: capi.filter((c) => ZONA[c.categoria] === "busto" && stratoDi(c) === "esterno"
+      && !CAPI_SOPRA.includes(c.categoria)),
     scarpe: di(["scarpe"]),
     borse: di(["borse"]),
     calze: di(["calze/collant"]),
@@ -66,12 +72,17 @@ function lookACaso(gruppi, fissi, freddo) {
 
   if (vestito) metti(gruppi.vestiti);
   else {
-    if (gruppi.sopra.length) metti(gruppi.sopra);
+    // Il capo di sopra: uno solo, a caso. Se ne ho in mente più di uno, li metto tutti
+    // (look.push(...lista) = look.extend(lista) di Python)
+    const sopraInMente = gruppi.sopra.filter((c) => fissi.has(c.id));
+    if (sopraInMente.length) look.push(...sopraInMente);
+    else if (gruppi.sopra.length) metti(gruppi.sopra);
     if (gruppi.gambe.length) metti(gruppi.gambe);
   }
 
-  // 2. Strati: più fa freddo, più spesso li provo (con freddo 2 -> 20%, con freddo 8 -> 80%)
-  forse(gruppi.intermedio, freddo / 10);
+  // 2. Strati: la maglia intima sotto solo quando fa freddo (freddo 4 -> mai, freddo 10 -> sempre);
+  //    giacca o cappotto più spesso quanto più fa freddo (freddo 2 -> 20%, freddo 8 -> 80%)
+  forse(gruppi.intime, Math.max(0, (freddo - 4) / 6));
   forse(gruppi.esterno, freddo / 10);
 
   // 3. Scarpe e borsa: sempre (se ce ne sono)

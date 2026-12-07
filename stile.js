@@ -14,7 +14,7 @@
 // ---------- Dove si mette ogni categoria ----------
 // Dizionario categoria -> zona del corpo (come un dict Python)
 const ZONA = {
-  maglie: "busto", top: "busto", camicie: "busto", polo: "busto",
+  maglie: "busto", "maglie intime": "busto", top: "busto", camicie: "busto", polo: "busto",
   felpe: "busto", maglioni: "busto", giacche: "busto", cappotti: "busto",
   pantaloni: "gambe", pantaloncini: "gambe", gonne: "gambe",
   vestiti: "intero",
@@ -31,7 +31,7 @@ const CAPI_SOPRA = ["maglie", "top", "camicie", "polo", "felpe", "maglioni"];
 
 // Strato usato se nella scheda non è scritto (es. maglie salvate senza strato)
 const STRATO_DI_SOLITO = {
-  maglie: "base", top: "base", camicie: "base", polo: "base", vestiti: "base",
+  maglie: "base", "maglie intime": "base", top: "base", camicie: "base", polo: "base", vestiti: "base",
   felpe: "intermedio", maglioni: "intermedio", giacche: "esterno", cappotti: "esterno",
 };
 
@@ -53,7 +53,7 @@ const OCCASIONI = ["tutti i giorni", "università", "sabato sera"];
 // null = nessuna richiesta particolare (la regola non conta).
 const UMORI = {
   "come sempre": null,
-  "allegra: voglio colore": "colore",
+  "allegra: voglio colori vivaci": "colore",
   "tranquilla: colori calmi": "calmi",
   "stanca: voglio stare comoda": "comoda",
 };
@@ -71,7 +71,8 @@ const COPERTURE = {
 
 // Pesi delle regole nella media finale. Per "sabato sera" il calore pesa meno.
 // umore e copertura contano solo se nelle domande ho chiesto qualcosa.
-const PESI = { colori: 40, fantasie: 20, calore: 40, umore: 20, copertura: 30 };
+// L'umore pesa tanto: se chiedo colori vivaci, un look tutto neutro deve scendere davvero.
+const PESI = { colori: 40, fantasie: 20, calore: 40, umore: 50, copertura: 30 };
 const PESO_CALORE_SERA = 10;
 
 // Freddo proposto per ogni mese (1 = caldissimo, 10 = gelo), da gennaio a dicembre.
@@ -295,11 +296,44 @@ function regolaUmore(capi, umore) {
       motivi: [scomodi.length ? `poco comodi: ${scomodi.map(nomeCapo).join(", ")}` : "look comodo"],
     };
   }
-  // "colore" e "calmi": conto i colori vivaci diversi del look (come nella regola dei colori)
+  if (richiesta === "colore") return umoreVivace(capi);
+  // "calmi": conto i colori vivaci diversi del look (come nella regola dei colori)
   const vivaci = new Set(coloriDelLook(capi).filter((c) => !eNeutro(c)).map((c) => c.nome)).size;
   // [a, b, c][Math.min(vivaci, 2)] = prendo il voto per 0, 1, 2 o più colori vivaci
-  const voto = richiesta === "colore" ? [40, 80, 100][Math.min(vivaci, 2)] : [100, 70, 30][Math.min(vivaci, 2)];
+  const voto = [100, 70, 30][Math.min(vivaci, 2)];
   return { nome: "Umore", voto, motivi: [`${vivaci} colori vivaci, volevi: ${umore}`] };
+}
+
+// Quanto è acceso un colore: la "croma" in Lab, cioè la distanza dal grigio (√(a² + b²)).
+// Esempi: rosso ~70, giallo ~70, bordeaux ~40, celeste ~15, nero/grigio ~0.
+function croma(hex) {
+  const [, a, b] = rgbInLab(hexInRgb(hex));
+  return Math.hypot(a, b);
+}
+// Croma sotto cui un colore non è "vivace" (voto 0) e sopra cui lo è del tutto (voto 100)
+const CROMA_SPENTO = 15;
+const CROMA_ACCESO = 50;
+
+// "Allegra: voglio colori vivaci": il voto dipende dal colore più acceso del look.
+// I colori scuri (es. bordeaux, verde scuro) contano un po' meno: sono accesi ma non allegri.
+function umoreVivace(capi) {
+  let migliore = null; // il colore più acceso trovato
+  let accensione = 0;
+  for (const c of coloriDelLook(capi)) {
+    if (eNeutro(c)) continue;
+    let valore = c.hex ? croma(c.hex) : 35; // senza sfumatura: un valore a metà
+    if (c.tono === "scuro") valore *= 0.7;
+    if (valore > accensione) {
+      accensione = valore;
+      migliore = c;
+    }
+  }
+  // Da CROMA_SPENTO (0) a CROMA_ACCESO (100), in linea retta; fuori dai limiti resta 0 o 100
+  const voto = Math.round(Math.min(100, Math.max(0, (100 * (accensione - CROMA_SPENTO)) / (CROMA_ACCESO - CROMA_SPENTO))));
+  const motivo = migliore
+    ? `colore più acceso: ${migliore.nome} (${voto >= 70 ? "vivace" : voto >= 30 ? "così così" : "spento"})`
+    : "nessun colore vivace, solo neutri";
+  return { nome: "Umore", voto, motivi: [motivo] };
 }
 
 // ---------- Regola 7: copertura ("quanto vuoi essere coperta", Fase 6) ----------
@@ -307,7 +341,7 @@ function regolaUmore(capi, umore) {
 // (+1 con calze/collant). Le gonne lunghe per ora contano come le altre.
 const COPRE_MANICHE = { "senza maniche": 0, corte: 1, "tre quarti": 2, lunghe: 3 };
 // Maniche usate se nella scheda non sono scritte
-const MANICHE_DI_SOLITO = { top: 0, maglie: 1, polo: 1, vestiti: 1, camicie: 3, felpe: 3, maglioni: 3, giacche: 3, cappotti: 3 };
+const MANICHE_DI_SOLITO = { top: 0, maglie: 1, "maglie intime": 1, polo: 1, vestiti: 1, camicie: 3, felpe: 3, maglioni: 3, giacche: 3, cappotti: 3 };
 const COPRE_GAMBE = { pantaloncini: 0, gonne: 1, vestiti: 1, pantaloni: 3 };
 
 function regolaCopertura(capi, scelta) {

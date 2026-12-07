@@ -471,3 +471,42 @@ input[type="range"] {
   font-size: 1.1rem;
   margin-bottom: 8px;
 }
+
+/* ---------- Manichino (Fase 7) ---------- */
+/* Il riquadro del manichino: largo il doppio che alto (come il viewBox 100 × 200 dell'SVG).
+   position: relative = le foto dentro si posizionano rispetto a lui (left/top in %). */
+.manichino {
+  position: relative;
+  width: min(220px, 70%);
+  aspect-ratio: 1 / 2;
+  margin: 8px auto;
+  touch-action: manipulation; /* tocchi veloci senza lo zoom del doppio tocco */
+}
+/* La sagoma riempie tutto il riquadro, dietro alle foto */
+.manichino .sagoma {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #eadcdf;
+  stroke: #d3bcc1;
+  stroke-width: 0.6;
+}
+/* Ogni capo: posizione e misura le mette manichino.js; "contain" = la foto intera, senza tagli */
+.manichino .pezzo {
+  position: absolute;
+  object-fit: contain;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25)); /* ombra che segue il contorno del capo */
+}
+.manichino .pezzo.con-sfondo {
+  border-radius: 6px;
+  filter: none;
+}
+.manichino .pezzo.sporco {
+  outline: 2px dashed var(--colore-principale); /* capo in lavatrice: bordo tratteggiato */
+}
+.manichino .pezzo.trasparente {
+  opacity: 0.2;
+}
