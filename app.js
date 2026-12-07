@@ -240,8 +240,8 @@ function apriScheda(capo = null) {
   paletteScelta = capo?.palette ?? [];
   coloreAutomatico = false;
   mostraColoriTrovati();
-  // Capo salvato prima della Fase 4: calcolo ora i colori (senza cambiare il colore già scelto)
-  if (capo && capo.foto && !capo.palette) trovaColori(capo.foto, false);
+  // Capo senza colori, o analizzato con un metodo vecchio: li calcolo ora (senza cambiare il colore scelto)
+  if (capo && capo.foto && capo.versionePalette !== VERSIONE_COLORE) trovaColori(capo.foto, false);
   aggiornaCalore();
   aggiornaCampiCategoria();
 
@@ -376,6 +376,7 @@ form.addEventListener("submit", async (evento) => {
   capo.calore = Number(capo.calore); // dallo slider arriva il testo "3": lo trasformo in numero, come int("3")
   capo.inLavatrice = form.elements.inLavatrice.checked;
   capo.palette = paletteScelta;
+  capo.versionePalette = VERSIONE_COLORE;
   // I campi nascosti non contano: niente strato, e calore 0 (una borsa non scalda)
   if (el("campo-strato").hidden) capo.strato = "";
   if (el("campo-calore").hidden) capo.calore = 0;
@@ -506,15 +507,17 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch((errore) => console.error(errore));
 }
 
-// I capi salvati prima della Fase 4 non hanno la palette: la calcolo una volta sola, in silenzio.
+// I capi senza palette (salvati prima della Fase 4) o analizzati con un metodo vecchio:
+// calcolo i colori una volta sola, in silenzio.
 // Il nome del colore scelto da me non viene toccato.
 async function completaPalette() {
   const capi = await tuttiICapi();
   let aggiornati = 0;
   for (const capo of capi) {
-    if (capo.palette || !capo.foto) continue;
+    if (capo.versionePalette === VERSIONE_COLORE || !capo.foto) continue;
     try {
       capo.palette = await analizzaColori(capo.foto);
+      capo.versionePalette = VERSIONE_COLORE;
       await salvaCapo(capo);
       aggiornati++;
     } catch (errore) {

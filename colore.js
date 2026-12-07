@@ -11,6 +11,9 @@
 const LATO_ANALISI = 64;   // lato massimo della foto rimpicciolita: 64x64 = 4096 pixel, bastano
 const K = 4;               // quanti gruppi (colori) cerca k-means (uno in più se c'è lo sfondo)
 const ITERAZIONI = 20;     // numero massimo di giri di k-means
+// Versione del metodo di analisi: quando lo miglioro aumento il numero,
+// e l'app ricalcola i colori dei capi analizzati con il metodo vecchio.
+const VERSIONE_COLORE = 2;
 const QUOTA_MINIMA = 8;    // i colori sotto l'8% della foto li ignoro (cuciture, ombre, bottoni…)
 // Saturazione (in Lab si chiama "croma": quanto un colore è vivo, 0 = grigio puro).
 // Sotto questa soglia il colore è "neutro" (nero / grigio / bianco), sopra è un colore vero.
