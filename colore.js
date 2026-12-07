@@ -13,7 +13,7 @@ const K = 4;               // quanti gruppi (colori) cerca k-means (uno in più 
 const ITERAZIONI = 20;     // numero massimo di giri di k-means
 // Versione del metodo di analisi: quando lo miglioro aumento il numero,
 // e l'app ricalcola i colori dei capi analizzati con il metodo vecchio.
-const VERSIONE_COLORE = 4;
+const VERSIONE_COLORE = 5;
 const QUOTA_MINIMA = 8;    // i colori sotto l'8% della foto li ignoro (cuciture, ombre, bottoni…)
 // Saturazione (in Lab si chiama "croma": quanto un colore è vivo, 0 = grigio puro).
 // Sotto questa soglia il colore è "neutro" (nero / grigio / bianco), sopra è un colore vero.
@@ -30,7 +30,7 @@ const COLORI_RIFERIMENTO = {
   nero: ["#1a1a1a"],
   bianco: ["#f5f5f2"],
   grigio: ["#505050", "#808080", "#b4b4b4"],
-  beige: ["#d8c3a5", "#e8dcc4", "#c2a77f"],
+  beige: ["#d8c3a5", "#e8dcc4", "#c2a77f", "#efe0b0"], // l'ultimo: beige chiaro con luce calda
   marrone: ["#33281f", "#5c3a21", "#8b5a2b", "#a0785a"],
   blu: ["#1c2a4f", "#14206e", "#2346a0"],
   azzurro: ["#87b5e0", "#5fa0d8", "#4a90d9"],
@@ -42,7 +42,7 @@ const COLORI_RIFERIMENTO = {
   verde: ["#2e7d32", "#6b7d3a", "#9ccc65", "#1f4d3a"],
   // nome con lo spazio: in JavaScript la chiave va tra virgolette (in Python lo è sempre)
   "verde militare": ["#3f4236", "#4b5320", "#5a5c48", "#6b6b55", "#787a66"],
-  giallo: ["#f2d13a", "#f5e38c"],
+  giallo: ["#c9a227", "#f2d13a", "#f5e38c", "#f7e8a0"], // dal senape al giallo pastello
   arancione: ["#ee7b30", "#d9652b"],
   viola: ["#6a3d9a", "#b39ddb"],
 };
@@ -112,15 +112,16 @@ function nomeColore(lab) {
   return migliore;
 }
 
-// Luminosità media (la L di Lab) dei riferimenti di ogni colore.
-// Python: {nome: media([r.lab[0] for r in RIFERIMENTI_LAB if r.nome == nome]) for nome in COLORI_RIFERIMENTO}
-const L_MEDIA = {};
-for (const nome of Object.keys(COLORI_RIFERIMENTO)) { // Object.keys = dict.keys()
-  const luminosita = RIFERIMENTI_LAB.filter((r) => r.nome === nome).map((r) => r.lab[0]);
-  L_MEDIA[nome] = luminosita.reduce((a, b) => a + b, 0) / luminosita.length;
-}
+// Luminosità "media" (la L di Lab, 0 nero … 100 bianco) di ogni colore: sotto questa di oltre
+// SCARTO_TONO il colore è "scuro", sopra è "chiaro". È una tabella scritta a mano, separata dai
+// riferimenti, così aggiungere una sfumatura di riferimento non cambia le tonalità.
+const L_MEDIA = {
+  grigio: 54, beige: 78, marrone: 35, blu: 25, azzurro: 65, celeste: 80, jeans: 40,
+  rosso: 45, bordeaux: 28, rosa: 72, verde: 45, "verde militare": 40, giallo: 78,
+  arancione: 62, viola: 45,
+};
 
-// Tonalità: confronto la luminosità del colore con quella media del suo nome.
+// Tonalità: confronto la luminosità del colore con quella media del suo nome (tabella sopra).
 // Un marrone molto più scuro del marrone "medio" è "scuro". Nero e bianco non hanno tonalità.
 function tonoColore(nome, lab) {
   if (nome === "nero" || nome === "bianco") return "";
