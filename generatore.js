@@ -77,18 +77,23 @@ function lookACaso(gruppi, fissi, freddo, aStrati) {
     // Il capo di sopra: uno solo, a caso. Se ne ho in mente più di uno, li metto tutti
     // (look.push(...lista) = look.extend(lista) di Python)
     const sopraInMente = gruppi.sopra.filter((c) => fissi.has(c.id));
+    // "Come lo porto?": i capi "solo sotto" (es. maglietta calda) non possono stare da soli,
+    // quelli "solo da solo" (troppo belli) non vanno sotto un altro capo
+    const daSoli = gruppi.sopra.filter((c) => c.comePorto !== "sotto");
     if (sopraInMente.length) look.push(...sopraInMente);
     // Con "sì" provo gli strati nel 70% dei look; nel restante 30% un capo qualunque da solo
     // (anche un maglione intermedio senza niente sotto), così il punteggio sceglie tra le due cose.
     else if (aStrati && conProbabilita(0.7)) {
-      // A strati: sotto un capo di strato base (se non ne ho, uno qualunque),
-      // e nel 60% dei look sopra uno di strato intermedio. Le regole poi premiano
-      // i look col calore giusto: se fa caldo vinceranno quelli con un capo solo.
-      const base = gruppi.sopra.filter((c) => stratoDi(c) === "base");
+      // A strati: sotto un capo di strato base (se non ne ho, uno qualunque) che si può coprire;
+      // sopra uno di strato intermedio: sempre se quello sotto è "solo sotto", altrimenti nel 60%
+      // dei look. Le regole poi premiano il calore giusto: col caldo vincono i look con un capo solo.
+      const base = gruppi.sopra.filter((c) => stratoDi(c) === "base" && c.comePorto !== "solo");
       metti(base.length ? base : gruppi.sopra);
-      const intermedi = gruppi.sopra.filter((c) => stratoDi(c) === "intermedio" && !look.includes(c));
-      forse(intermedi, 0.6);
-    } else if (gruppi.sopra.length) metti(gruppi.sopra);
+      const sotto = look[look.length - 1]; // l'ultimo capo messo (look[-1] di Python)
+      const intermedi = gruppi.sopra.filter((c) => stratoDi(c) === "intermedio"
+        && c.comePorto !== "sotto" && !look.includes(c));
+      forse(intermedi, sotto && sotto.comePorto === "sotto" ? 1 : 0.6);
+    } else if (gruppi.sopra.length) metti(daSoli.length ? daSoli : gruppi.sopra);
     if (gruppi.gambe.length) metti(gruppi.gambe);
   }
 

@@ -51,7 +51,7 @@ const STRATO_PROPOSTO = {
 };
 
 // I nomi dei campi del modulo che finiscono nella scheda del capo
-const CAMPI = ["categoria", "colore", "tonalita", "colore2", "tonalita2", "tessuto", "texture", "fantasia", "maniche", "strato", "calore", "note"];
+const CAMPI = ["categoria", "colore", "tonalita", "colore2", "tonalita2", "tessuto", "texture", "fantasia", "maniche", "strato", "comePorto", "calore", "note"];
 
 // Il secondo colore viene proposto solo se copre almeno questa percentuale del capo
 const QUOTA_SECONDO_COLORE = 15;
@@ -129,6 +129,11 @@ riempiSelect(form.elements.strato, STRATI, "—");
 riempiSelect(form.elements.tonalita, TONALITA, "—");
 riempiSelect(form.elements.tonalita2, TONALITA, "—");
 riempiSelect(form.elements.maniche, MANICHE, "—");
+// "Come lo porto?": testo visibile diverso dal valore salvato (es. "sotto").
+// Object.entries(d) = d.items() di Python; [codice, testo] spacchetta la coppia come in un for Python
+for (const [codice, testo] of Object.entries(COME_PORTO)) {
+  form.elements.comePorto.add(new Option(testo, codice));
+}
 menuConAltro(form.elements.colore, COLORI, "il colore");
 menuConAltro(form.elements.colore2, COLORI, "il secondo colore");
 menuConAltro(form.elements.tessuto, TESSUTI, "il tessuto");
@@ -403,6 +408,7 @@ function aggiornaCampiCategoria() {
   const categoria = form.elements.categoria.value;
   el("campo-strato").hidden = !CON_STRATO.includes(categoria);
   el("campo-maniche").hidden = !CON_MANICHE.includes(categoria);
+  el("campo-come-porto").hidden = !CAPI_SOPRA.includes(categoria);
   el("campo-calore").hidden = SENZA_CALORE.includes(categoria);
 }
 
@@ -631,6 +637,7 @@ form.addEventListener("submit", async (evento) => {
   // I campi nascosti non contano: niente strato, e calore 0 (una borsa non scalda)
   if (el("campo-strato").hidden) capo.strato = "";
   if (el("campo-maniche").hidden) capo.maniche = "";
+  if (el("campo-come-porto").hidden) capo.comePorto = "";
   if (el("campo-calore").hidden) capo.calore = 0;
 
   if (capoAperto) {

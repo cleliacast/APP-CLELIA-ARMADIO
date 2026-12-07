@@ -69,6 +69,20 @@ const COPERTURE = {
   "tanto (maniche lunghe, gambe coperte)": [5, 6],
 };
 
+// "Come lo porto?" (solo per i capi di sopra): codice salvato nel capo -> testo del menu.
+// "" (anche nei capi vecchi, che non hanno il campo) = da solo o sotto un altro capo.
+const COME_PORTO = {
+  "": "da solo o sotto un altro capo",
+  sotto: "solo sotto un altro capo (es. maglietta calda)",
+  solo: "solo da solo (troppo bello per coprirlo)",
+};
+
+// Livello di un capo sul busto: 0 base, 1 intermedio, 2 esterno (per sapere chi sta sopra a chi)
+const LIVELLO_STRATO = { base: 0, intermedio: 1, esterno: 2 };
+function livelloStrato(capo) {
+  return LIVELLO_STRATO[capo.strato || STRATO_DI_SOLITO[capo.categoria] || "base"];
+}
+
 // "Vuoi più strati sopra?": testo del menu -> true/false (lo usa generatore.js).
 // No = un solo capo di sopra (+ giacca o cappotto col freddo).
 // Sì = sopra un capo di strato base ne può andare uno di strato intermedio (es. top + cardigan).
@@ -149,6 +163,21 @@ function regolaCompletezza(capi) {
     if (strati.filter((x) => x === s).length > 1) {
       voto -= 30;
       motivi.push(`due capi di strato ${s}`);
+    }
+  }
+
+  // "Come lo porto?": è coperto un capo se sopra c'è un capo di sopra (maglia, maglione…)
+  // di strato più alto. La giacca non conta: quella me la tolgo quando entro.
+  const coperto = (c) => capi.some((x) => x !== c && CAPI_SOPRA.includes(x.categoria)
+    && livelloStrato(x) > livelloStrato(c));
+  for (const c of capi) {
+    if (c.comePorto === "sotto" && !coperto(c)) {
+      voto -= 40;
+      motivi.push(`${nomeCapo(c)}: si porta solo sotto un altro capo`);
+    }
+    if (c.comePorto === "solo" && coperto(c)) {
+      voto -= 30;
+      motivi.push(`${nomeCapo(c)}: si porta da solo, non coperto`);
     }
   }
 
