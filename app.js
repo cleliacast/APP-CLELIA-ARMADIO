@@ -45,7 +45,10 @@ const STRATO_PROPOSTO = {
 };
 
 // I nomi dei campi del modulo che finiscono nella scheda del capo
-const CAMPI = ["categoria", "colore", "tonalita", "tessuto", "texture", "fantasia", "maniche", "strato", "calore", "note"];
+const CAMPI = ["categoria", "colore", "tonalita", "colore2", "tessuto", "texture", "fantasia", "maniche", "strato", "calore", "note"];
+
+// Il secondo colore viene proposto solo se copre almeno questa percentuale del capo
+const QUOTA_SECONDO_COLORE = 15;
 
 // Lato massimo delle foto salvate (in pixel): foto più piccole = database più leggero
 const LATO_FOTO = 1024;
@@ -116,6 +119,7 @@ riempiSelect(form.elements.strato, STRATI, "—");
 riempiSelect(form.elements.tonalita, TONALITA, "—");
 riempiSelect(form.elements.maniche, MANICHE, "—");
 menuConAltro(form.elements.colore, COLORI, "il colore");
+menuConAltro(form.elements.colore2, COLORI, "il secondo colore");
 menuConAltro(form.elements.tessuto, TESSUTI, "il tessuto");
 menuConAltro(form.elements.texture, TEXTURE, "la texture");
 
@@ -171,7 +175,8 @@ async function mostraArmadio() {
     // [..].filter(Boolean) toglie i valori vuoti, join = " · ".join(...) di Python
     // "medio" non lo scrivo: "polo · blu scuro", ma "polo · blu"
     const tono = capo.tonalita === "medio" ? "" : capo.tonalita;
-    const colore = [capo.colore, tono].filter(Boolean).join(" ");
+    // "maglie · blu scuro + bianco" se c'è anche il secondo colore
+    const colore = [[capo.colore, tono].filter(Boolean).join(" "), capo.colore2].filter(Boolean).join(" + ");
     testo.textContent = [capo.categoria, colore].filter(Boolean).join(" · ");
     // Pallino col colore principale trovato nella foto (se il capo ha una palette)
     if (capo.palette && capo.palette.length) {
@@ -343,6 +348,10 @@ async function trovaColori(foto, proponi) {
   const menu = form.elements.colore;
   if (proponi && paletteScelta.length > 0 && (!menu.value || coloreAutomatico)) {
     scegliColore(paletteScelta[0]);
+    // Secondo colore: il secondo della palette, se è abbastanza presente (altrimenti nessuno).
+    // paletteScelta[1]?.quota = "la quota del secondo, ma undefined se non c'è" (niente errore)
+    const secondo = paletteScelta[1];
+    form.elements.colore2.value = secondo?.quota >= QUOTA_SECONDO_COLORE ? secondo.nome : "";
     coloreAutomatico = true;
   }
 }
@@ -384,6 +393,7 @@ function mostraColoriTrovati() {
 // Se cambio colore o tonalità a mano dal menu, l'app non li sovrascrive più
 form.elements.colore.addEventListener("change", () => (coloreAutomatico = false));
 form.elements.tonalita.addEventListener("change", () => (coloreAutomatico = false));
+form.elements.colore2.addEventListener("change", () => (coloreAutomatico = false));
 
 // Salvataggio: "submit" succede quando premo il bottone "Salva" del modulo
 form.addEventListener("submit", async (evento) => {
