@@ -1,16 +1,22 @@
 // ===== colore.js: trova i colori di un capo dalla foto (Fase 4) =====
 // Idea:
 //  1. rimpicciolisco la foto (64 px) e leggo i suoi pixel: ogni pixel è [rosso, verde, blu]
-//  2. tengo solo i pixel del capo: quelli non trasparenti (foto scontornate con "Copia soggetto")
-//     oppure, se la foto ha lo sfondo, solo il rettangolo centrale
+//  2. foto scontornata con "Copia soggetto": tengo solo i pixel non trasparenti
 //  3. raggruppo i pixel simili con k-means (lo stesso algoritmo di sklearn.cluster.KMeans)
-//  4. ogni gruppo è un colore: calcolo quanto pesa (%) e gli do un nome ("blu", "beige"…)
+//  4. foto con lo sfondo: il gruppo che riempie i bordi della foto (ma non il centro) è lo sfondo,
+//     e lo scarto
+//  5. ogni gruppo rimasto è un colore: calcolo quanto pesa (%) e gli do un nome ("blu", "beige"…)
 // Tutto succede sul telefono, senza internet.
 
 const LATO_ANALISI = 64;   // lato massimo della foto rimpicciolita: 64x64 = 4096 pixel, bastano
-const K = 4;               // quanti gruppi (colori) cerca k-means
+const K = 4;               // quanti gruppi (colori) cerca k-means (uno in più se c'è lo sfondo)
 const ITERAZIONI = 20;     // numero massimo di giri di k-means
 const QUOTA_MINIMA = 8;    // i colori sotto l'8% della foto li ignoro (cuciture, ombre, bottoni…)
+// Saturazione (in Lab si chiama "croma": quanto un colore è vivo, 0 = grigio puro).
+// Sotto questa soglia il colore è "neutro" (nero / grigio / bianco), sopra è un colore vero.
+// Serve perché nelle foto i colori escono più spenti: un marrone scuro ha croma bassa ma non zero.
+const CROMA_NEUTRI = 7;
+const NEUTRI = ["nero", "grigio", "bianco"];
 
 // Colori di riferimento per dare un nome ai gruppi: per alcuni nomi ci sono più sfumature.
 // Oro e argento mancano apposta: sono "metallici" e dal solo colore si confondono con giallo e grigio.
@@ -76,11 +82,18 @@ const RIFERIMENTI_LAB = Object.entries(COLORI_RIFERIMENTO).flatMap(([nome, lista
   lista.map((hex) => ({ nome, lab: rgbInLab(hexInRgb(hex)) }))
 );
 
-// Dà un nome a un colore Lab: quello del riferimento più vicino (come un 1-nearest-neighbor)
+// Dà un nome a un colore Lab: quello del riferimento più vicino (come un 1-nearest-neighbor).
+// Prima però guardo la croma: un colore neutro lo confronto solo con nero/grigio/bianco,
+// un colore vero solo con gli altri. Così un marrone spento non diventa "grigio".
 function nomeColore(lab) {
+  const croma = Math.hypot(lab[1], lab[2]); // hypot = math.hypot di Python: √(a² + b²)
+  const neutro = croma < CROMA_NEUTRI;
+  // filter = [r for r in RIFERIMENTI_LAB if (r.nome in NEUTRI) == neutro]
+  const candidati = RIFERIMENTI_LAB.filter((r) => NEUTRI.includes(r.nome) === neutro);
+
   let migliore = null;
   let distanzaMin = Infinity; // Infinity = float("inf")
-  for (const rif of RIFERIMENTI_LAB) {
+  for (const rif of candidati) {
     const d = distanza2(lab, rif.lab);
     if (d < distanzaMin) {
       distanzaMin = d;
@@ -92,7 +105,11 @@ function nomeColore(lab) {
 
 // ---------- Lettura dei pixel ----------
 
-// Restituisce la lista dei pixel del capo: [[r, g, b], [r, g, b], …]
+// Restituisce:
+//  - pixel: la lista dei pixel da analizzare [[r, g, b], [r, g, b], …]
+//  - scontornata: true se la foto ha lo sfondo trasparente
+//  - bordo / centro: per ogni pixel, true se sta sul bordo della foto / nel rettangolo centrale
+//    (servono a riconoscere lo sfondo nelle foto non scontornate)
 async function leggiPixel(foto) {
   const img = new Image();
   const url = URL.createObjectURL(foto);
@@ -121,19 +138,18 @@ async function leggiPixel(foto) {
   for (let i = 3; i < dati.length; i += 4) if (dati[i] < 128) trasparenti++;
   const scontornata = trasparenti > 0.05 * w * h;
 
-  const pixel = [];
+  const pixel = [], bordo = [], centro = [];
+  const spessore = Math.max(1, Math.round(Math.min(w, h) * 0.06)); // bordo = il 6% esterno della foto
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4; // posizione del pixel (x, y) nella lista piatta
-      if (scontornata) {
-        if (dati[i + 3] < 200) continue; // salto lo sfondo trasparente e i bordi sfumati
-      } else if (x < w * 0.25 || x >= w * 0.75 || y < h * 0.25 || y >= h * 0.75) {
-        continue; // foto con sfondo: tengo solo il rettangolo centrale, dove di solito c'è il capo
-      }
+      if (scontornata && dati[i + 3] < 200) continue; // salto lo sfondo trasparente e i bordi sfumati
       pixel.push([dati[i], dati[i + 1], dati[i + 2]]);
+      bordo.push(x < spessore || y < spessore || x >= w - spessore || y >= h - spessore);
+      centro.push(x >= w * 0.3 && x < w * 0.7 && y >= h * 0.3 && y < h * 0.7);
     }
   }
-  return pixel;
+  return { pixel, scontornata, bordo, centro }; // { pixel } = { pixel: pixel }
 }
 
 // ---------- k-means ----------
@@ -210,28 +226,47 @@ function kMeans(punti, k, iterazioni) {
 // [{ nome: "blu", hex: "#25355e", quota: 62 }, { nome: "bianco", hex: "#f0efe9", quota: 21 }]
 // (quota = percentuale del capo coperta da quel colore)
 async function analizzaColori(foto) {
-  const pixel = await leggiPixel(foto);
+  // "Spacchettamento" come in Python: pixel, scontornata, bordo, centro = ...
+  const { pixel, scontornata, bordo, centro } = await leggiPixel(foto);
   if (pixel.length === 0) return [];
 
-  // k-means lavora in Lab, così raggruppa i colori come li vede l'occhio
+  // k-means lavora in Lab, così raggruppa i colori come li vede l'occhio.
+  // Se c'è lo sfondo cerco un gruppo in più, perché uno sarà lo sfondo.
   const lab = pixel.map(rgbInLab);
-  const { centri, etichette } = kMeans(lab, K, ITERAZIONI);
+  const { centri, etichette } = kMeans(lab, scontornata ? K : K + 1, ITERAZIONI);
 
-  // Per ogni gruppo: quanti pixel e la media dei loro RGB (il colore "vero" da mostrare)
+  // Per ogni gruppo: quanti pixel, quanti sul bordo e al centro, e la media dei RGB
   const quanti = centri.map(() => 0);
+  const sulBordo = centri.map(() => 0);
+  const alCentro = centri.map(() => 0);
   const somme = centri.map(() => [0, 0, 0]);
   etichette.forEach((e, i) => {
     quanti[e]++;
+    if (bordo[i]) sulBordo[e]++;
+    if (centro[i]) alCentro[e]++;
     for (let d = 0; d < 3; d++) somme[e][d] += pixel[i][d];
   });
+
+  // Riconosco lo sfondo: il gruppo che occupa più della metà del bordo
+  // ma meno del 30% del centro (dove di solito c'è il capo).
+  // Se il capo riempie tutta la foto, il gruppo del bordo è anche al centro: non lo scarto.
+  let sfondo = -1; // -1 = nessuno sfondo
+  if (!scontornata) {
+    const totBordo = bordo.filter(Boolean).length;  // quanti True, come sum(bordo)
+    const totCentro = centro.filter(Boolean).length;
+    const g = sulBordo.indexOf(Math.max(...sulBordo)); // il gruppo più presente sul bordo (argmax)
+    if (sulBordo[g] > 0.5 * totBordo && alCentro[g] < 0.3 * totCentro) sfondo = g;
+  }
+  // I pixel del capo = tutti tranne quelli dello sfondo
+  const pixelCapo = pixel.length - (sfondo >= 0 ? quanti[sfondo] : 0);
 
   // Unisco i gruppi con lo stesso nome (es. due sfumature di "nero" per le ombre).
   // perNome è un dizionario: { "nero": {nome, hex, quota, pixel}, … }
   const perNome = {};
-  centri.forEach((centro, g) => {
-    if (quanti[g] === 0) return; // return dentro forEach = continue
-    const nome = nomeColore(centro);
-    const quota = (100 * quanti[g]) / pixel.length;
+  centri.forEach((centroLab, g) => {
+    if (quanti[g] === 0 || g === sfondo) return; // return dentro forEach = continue
+    const nome = nomeColore(centroLab);
+    const quota = (100 * quanti[g]) / pixelCapo;
     const hex = rgbInHex(somme[g].map((s) => s / quanti[g]));
     const gia = perNome[nome];
     if (!gia) perNome[nome] = { nome, hex, quota, pixel: quanti[g] };
