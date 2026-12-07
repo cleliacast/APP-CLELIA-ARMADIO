@@ -10,8 +10,7 @@
   <link rel="manifest" href="manifest.json">
 
   <!-- Colore della barra in alto (Android/Chrome) -->
-  <meta name="theme-color" content="#fdf6f0" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#141012" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fdf6f0">
 
   <!-- Impostazioni specifiche per iPhone (Safari legge queste, non tutto il manifest) -->
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -93,6 +92,11 @@
         <span id="testo-foto">📷 Tocca per scattare o scegliere una foto</span>
         <input id="input-foto" type="file" accept="image/*" hidden>
       </label>
+      <!-- Compare se l'app ha tolto da sola lo sfondo bianco (ritaglio.js) -->
+      <p id="info-ritaglio" class="aiuto info-ritaglio" hidden>
+        ✂️ Ho tolto lo sfondo bianco.
+        <button id="btn-rimetti-sfondo" class="link" type="button">Rimetti lo sfondo</button>
+      </p>
 
       <!-- Colori trovati nella foto (Fase 4): app.js mette qui un pallino per ogni colore.
            Toccando un pallino, quel colore va nel menu "Colore". -->
@@ -279,6 +283,7 @@
        db.js, colore.js, stile.js, generatore.js e manichino.js prima di app.js, perché app.js usa le loro funzioni. -->
   <script src="db.js"></script>
   <script src="colore.js"></script>
+  <script src="ritaglio.js"></script>
   <script src="stile.js"></script>
   <script src="gusti.js"></script>
   <script src="generatore.js"></script>

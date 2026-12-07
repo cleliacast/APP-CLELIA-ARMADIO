@@ -69,6 +69,7 @@ const anteprima = el("anteprima");
 // "let" = variabile che può essere riassegnata (a differenza di "const")
 let capoAperto = null;  // il capo che sto modificando (null = sto creando un capo nuovo; null ≈ None)
 let fotoScelta = null;  // la foto del capo nella scheda (un "Blob", cioè un file in memoria)
+let fotoOriginale = null; // la foto nuova prima che ritaglio.js togliesse lo sfondo
 let urlGalleria = [];   // indirizzi temporanei delle foto mostrate (vedi mostraArmadio)
 let urlAnteprima = null;
 let paletteScelta = [];       // i colori trovati nella foto della scheda aperta
@@ -370,6 +371,7 @@ function apriScheda(capo = null) {
     }
   }
   fotoScelta = capo ? capo.foto : null; // "condizione ? a : b" = "a if condizione else b"
+  el("info-ritaglio").hidden = true;    // la riga "Ho tolto lo sfondo" vale solo per una foto appena scelta
   mostraAnteprima(fotoScelta);
   // capo?.palette = "capo.palette, ma se capo è null dai undefined" (niente errore)
   paletteScelta = capo?.palette ?? [];
@@ -461,6 +463,12 @@ inputFoto.addEventListener("change", async () => {
   if (!file) return;
   try {
     fotoScelta = await ridimensionaFoto(file);
+    // Se la foto ha lo sfondo bianco (es. foto di un negozio), lo tolgo da solo (ritaglio.js).
+    // Tengo la foto originale, nel caso il ritaglio venga male ("Rimetti lo sfondo").
+    fotoOriginale = fotoScelta;
+    const ritagliata = await togliSfondo(fotoScelta); // null se non c'è uno sfondo bianco uniforme
+    if (ritagliata) fotoScelta = ritagliata;
+    el("info-ritaglio").hidden = !ritagliata;
     mostraAnteprima(fotoScelta);
     trovaTipo(fotoScelta); // senza await: l'IA lavora mentre si calcolano i colori
     await trovaColori(fotoScelta, true); // true = proponi anche il nome del colore nel menu
@@ -468,6 +476,14 @@ inputFoto.addEventListener("change", async () => {
     console.error(errore);
     alert("Non riesco a leggere questa foto. Prova con un'altra.");
   }
+});
+
+// "Rimetti lo sfondo": torno alla foto originale e rifaccio i colori (lo sfondo ora conta come prima)
+el("btn-rimetti-sfondo").addEventListener("click", async () => {
+  fotoScelta = fotoOriginale;
+  el("info-ritaglio").hidden = true;
+  mostraAnteprima(fotoScelta);
+  await trovaColori(fotoScelta, true);
 });
 
 // Analizza la foto con k-means (colore.js) e mostra i colori trovati.

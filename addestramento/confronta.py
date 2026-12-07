@@ -7,8 +7,8 @@ Con --incrociata le probabilità della CNN vengono dai 4 fold di addestra_cnn.py
 (ogni mia foto giudicata da una CNN che non l'ha mai vista in addestramento).
 
 Le mie foto non sono mai state viste in addestramento: sono il vero "test set".
-Stampa la percentuale di categorie giuste per:
-  - la CNN da sola (non conosce polo e cappotti),
+Stampa la percentuale di categorie (e maniche, per i capi che le hanno nel backup) giuste per:
+  - la CNN da sola (non conosce i cappotti),
   - CLIP da solo (come in tipo.js),
   - la media delle due probabilità, con vari pesi.
 """
@@ -36,11 +36,14 @@ sessione_cnn = ort.InferenceSession(str(CARTELLA_MODELLI / "cnn-tipo.onnx"))
 
 
 def prob_cnn(img):
-    """{categoria: probabilità} secondo la CNN."""
+    """{"categorie": {categoria: probabilità}, "maniche": {maniche: probabilità}} secondo la CNN."""
     x = np.asarray(quadrata_su_bianco(img, info["lato"]), dtype=np.float32) / 255  # (128, 128, 3)
     x = x.transpose(2, 0, 1)[None]  # → (1, 3, 128, 128): PyTorch vuole i canali prima
-    voti = sessione_cnn.run(None, {"foto": x})[0][0]
-    return dict(zip(info["categorie"], softmax(voti)))
+    uscite = sessione_cnn.run(None, {"foto": x})
+    risultato = {"categorie": dict(zip(info["categorie"], softmax(uscite[0][0]))), "maniche": {}}
+    if len(uscite) > 1:  # i modelli vecchi non hanno la testa delle maniche
+        risultato["maniche"] = dict(zip(info["maniche"], softmax(uscite[1][0])))
+    return risultato
 
 
 # ---------- CLIP (stessi passi di tipo.js + processore di Transformers.js) ----------
@@ -94,8 +97,8 @@ def main():
             dai_fold.update({int(i): p for i, p in dati.items()})
     pesi = [0, 0.25, 0.5, 0.75, 1]
     giuste = {p: 0 for p in pesi}
-    contate = 0
-    maniche_giuste = maniche_totali = 0
+    giuste_man = {p: 0 for p in pesi}
+    contate = contate_man = 0
     for indice, (img, vera, maniche) in enumerate(capi):
         if incrociata and indice not in dai_fold:
             continue  # foto non usata dalla validazione incrociata (es. etichetta sbagliata, cappotti)
@@ -104,20 +107,28 @@ def main():
         contate += 1
         riga = []
         for p in pesi:
-            prob = insieme(p_cnn, p_clip, p)
+            prob = insieme(p_cnn["categorie"], p_clip, p)
             scelta = max(prob, key=prob.get)  # argmax del dizionario
             giuste[p] += scelta == vera
             riga.append(f"{scelta}{'' if scelta == vera else '✗'}")
         print(f"{vera:14} → CLIP {riga[0]:16} CNN {riga[-1]:16} metà-metà {riga[2]}")
-        if maniche:
-            p_man = prob_clip(img, testi["maniche"])
-            maniche_totali += 1
-            maniche_giuste += max(p_man, key=p_man.get) == maniche
+        if maniche and p_cnn["maniche"]:
+            # Maniche: stessa media pesata, tra la testa "maniche" della CNN e le frasi di CLIP
+            p_man_clip = prob_clip(img, testi["maniche"])
+            contate_man += 1
+            riga = []
+            for p in pesi:
+                prob = insieme(p_cnn["maniche"], p_man_clip, p)
+                scelta = max(prob, key=prob.get)
+                giuste_man[p] += scelta == maniche
+                riga.append(f"{scelta}{'' if scelta == maniche else '✗'}")
+            print(f"   maniche {maniche:13} → CLIP {riga[0]:15} CNN {riga[-1]:15} metà-metà {riga[2]}")
     print()
     for p in pesi:
-        print(f"peso CNN {p:4}: {giuste[p]}/{contate} giuste ({giuste[p] / contate:.0%})")
-    if maniche_totali:
-        print(f"maniche (CLIP): {maniche_giuste}/{maniche_totali} giuste")
+        print(f"peso CNN {p:4}: categorie {giuste[p]}/{contate} ({giuste[p] / contate:.0%})", end="")
+        if contate_man:
+            print(f"   maniche {giuste_man[p]}/{contate_man} ({giuste_man[p] / contate_man:.0%})", end="")
+        print()
 
 
 if __name__ == "__main__":

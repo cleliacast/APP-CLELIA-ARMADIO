@@ -66,20 +66,27 @@ async function fotoPerCnn(foto, lato) {
   return dati;
 }
 
-// foto (Blob) → {categoria: probabilità}, per le categorie che la CNN conosce (tutte tranne i cappotti)
+// softmax: voti → {nome: probabilità}, probabilità che sommano a 1
+function softmaxNomi(voti, nomi) {
+  const massimo = Math.max(...voti);
+  const esponenziali = voti.map((v) => Math.exp(v - massimo));
+  const totale = esponenziali.reduce((s, x) => s + x, 0);
+  const prob = {};
+  nomi.forEach((nome, i) => (prob[nome] = esponenziali[i] / totale)); // come zip() in Python
+  return prob;
+}
+
+// foto (Blob) → { categorie: {categoria: probabilità}, maniche: {maniche: probabilità} o null }.
+// Le categorie sono quelle che la CNN conosce (tutte tranne i cappotti).
+// La CNN ha due "teste" (due uscite): categoria e maniche. Un modello vecchio ha solo la prima.
 async function probCnn(foto) {
   const { ort, sessione, info } = await caricaCnn();
   const dati = await fotoPerCnn(foto, info.lato);
   // Un "tensore" con forma (1, 3, 128, 128): 1 foto, 3 colori, 128×128 pixel
   const ingresso = new ort.Tensor("float32", dati, [1, 3, info.lato, info.lato]);
   const uscita = await sessione.run({ foto: ingresso }); // i nomi li ho scelti nell'export ONNX
-  const voti = Array.from(uscita.voti.data);
-
-  // softmax: voti → probabilità che sommano a 1
-  const massimo = Math.max(...voti);
-  const esponenziali = voti.map((v) => Math.exp(v - massimo));
-  const totale = esponenziali.reduce((s, x) => s + x, 0);
-  const prob = {};
-  info.categorie.forEach((nome, i) => (prob[nome] = esponenziali[i] / totale)); // come zip() in Python
-  return prob;
+  return {
+    categorie: softmaxNomi(Array.from(uscita.voti.data), info.categorie),
+    maniche: uscita.voti_maniche ? softmaxNomi(Array.from(uscita.voti_maniche.data), info.maniche) : null,
+  };
 }

@@ -136,12 +136,14 @@ function classifica(gruppi, vettoreFoto) {
 // Quanto conta la mia CNN (cnn.js) rispetto a CLIP nella categoria finale:
 // 0 = solo CLIP, 1 = solo CNN. Scelto con addestramento/confronta.py sulle mie foto.
 const PESO_CNN = 0.5;
+// Lo stesso per le maniche (la seconda "testa" della CNN), scelto allo stesso modo
+const PESO_CNN_MANICHE = 0.5;
 
 // Media pesata delle probabilità di CLIP e della CNN.
 // La CNN non conosce i cappotti (per lei sono giacche): valgono 0 (?? 0 = "se manca, 0").
-function unisciProbabilita(categorieClip, probCnn) {
-  return categorieClip
-    .map((c) => ({ nome: c.nome, prob: PESO_CNN * (probCnn[c.nome] ?? 0) + (1 - PESO_CNN) * c.prob }))
+function unisciProbabilita(listaClip, probCnn, peso) {
+  return listaClip
+    .map((c) => ({ nome: c.nome, prob: peso * (probCnn[c.nome] ?? 0) + (1 - peso) * c.prob }))
     .sort((a, b) => b.prob - a.prob);
 }
 
@@ -156,10 +158,13 @@ async function riconosciTipo(foto) {
   const { image_embeds } = await modello(ingressi);      // il vettore della foto
   const vettore = image_embeds.normalize(2, -1).data;    // lunghezza 1 (come np.linalg.norm)
   let categorie = classifica(testi.categorie, vettore);
+  let maniche = classifica(testi.maniche, vettore);
   try {
-    categorie = unisciProbabilita(categorie, await promessaCnn);
+    const cnn = await promessaCnn;
+    categorie = unisciProbabilita(categorie, cnn.categorie, PESO_CNN);
+    if (cnn.maniche) maniche = unisciProbabilita(maniche, cnn.maniche, PESO_CNN_MANICHE);
   } catch (errore) {
     console.error("CNN non disponibile, uso solo CLIP", errore); // l'app funziona lo stesso
   }
-  return { categorie, maniche: classifica(testi.maniche, vettore) };
+  return { categorie, maniche };
 }

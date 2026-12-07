@@ -72,6 +72,38 @@ MAPPA_CLOTHING = {
 }
 
 
+# ----- Maniche (la seconda "testa" della CNN) -----
+# Stesso ordine e stessi nomi del menu "Maniche" dell'app (MANICHE in app.js)
+MANICHE_CNN = ["senza maniche", "corte", "tre quarti", "lunghe"]
+# Le categorie che hanno le maniche (come CON_MANICHE in app.js): per le altre la testa non impara niente
+CON_MANICHE = ["maglie", "maglie intime", "top", "camicie", "polo", "felpe", "maglioni", "vestiti"]
+
+# Clothing dataset: alcune etichette dicono anche le maniche.
+# T-Shirt e Longsleeve sono entrambe "maglie": per distinguerle la rete DEVE guardare le maniche.
+MANICHE_CLOTHING = {"T-Shirt": "corte", "Longsleeve": "lunghe", "Polo": "corte", "Hoodie": "lunghe"}
+
+# Dataset prodotto: le maniche le capisco dal nome ("… Sleeveless Top") o, se non lo dice, dal tipo
+PAROLE_MANICHE = [
+    (("sleeveless", "tank", "strappy", "spaghetti", "halter"), "senza maniche"),
+    (("short sleeve", "half sleeve", "cap sleeve"), "corte"),
+    (("3/4 sleeve", "three quarter", "three-quarter"), "tre quarti"),
+    (("full sleeve", "long sleeve"), "lunghe"),
+]
+MANICHE_TIPO = {
+    "Tshirts": "corte", "Lounge Tshirts": "corte", "Camisoles": "senza maniche",
+    "Innerwear Vests": "senza maniche", "Sweatshirts": "lunghe", "Sweaters": "lunghe",
+}
+
+
+def maniche_prodotto(tipo: str, nome: str) -> str | None:
+    """Maniche di un capo del dataset prodotto, o None se non si sa (quella foto non insegna le maniche)."""
+    nome = (nome or "").lower()
+    for parole, maniche in PAROLE_MANICHE:
+        if any(p in nome for p in parole):  # any(...) come in JavaScript .some(...)
+            return maniche
+    return MANICHE_TIPO.get(tipo)
+
+
 def quadrata_su_bianco(img: Image.Image, lato: int = LATO) -> Image.Image:
     """Mette la foto al centro di un quadrato bianco (senza deformarla) e la porta a lato×lato.
 

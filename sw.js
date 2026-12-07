@@ -6,7 +6,7 @@
 
 // Nome della cache. IMPORTANTE: quando modifichi i file dell'app,
 // cambia il numero (v1 -> v2) così il telefono scarica le versioni nuove.
-const CACHE = "armadio-v28";
+const CACHE = "armadio-v29";
 
 // Cache a parte per i file dell'IA (Fase 8) presi da internet: la libreria Transformers.js
 // e il suo motore WebAssembly. Non ha numero di versione: non va cancellata a ogni aggiornamento.
@@ -20,6 +20,7 @@ const FILE_APP = [
   "style.css",
   "db.js",
   "colore.js",
+  "ritaglio.js",
   "stile.js",
   "gusti.js",
   "generatore.js",
