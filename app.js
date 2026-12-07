@@ -17,27 +17,35 @@
 // ---------- 1. Liste fisse (come costanti in Python) ----------
 // [ ... ] in JavaScript è un "array", l'equivalente della lista Python
 const CATEGORIE = [
-  "maglie", "top", "pantaloni", "gonne", "vestiti", "scarpe", "giacche",
+  "maglie", "top", "camicie", "polo", "felpe", "maglioni",
+  "pantaloni", "pantaloncini", "gonne", "vestiti", "scarpe", "giacche",
   "cappotti", "borse", "calze/collant", "sciarpe", "cappelli", "guanti",
 ];
 const FANTASIE = ["tinta unita", "righe", "quadri", "fiori", "pois", "animalier", "geometrica", "altro"];
 const STRATI = ["base", "intermedio", "esterno"];
-const COLORI = ["nero", "bianco", "grigio", "beige", "marrone", "blu", "azzurro", "rosso",
+const COLORI = ["nero", "bianco", "grigio", "beige", "marrone", "blu", "azzurro", "celeste", "rosso",
   "rosa", "verde", "giallo", "arancione", "viola", "bordeaux", "jeans", "oro", "argento"];
 const TESSUTI = ["cotone", "lana", "lino", "seta", "jeans", "pelle", "ecopelle", "poliestere",
   "viscosa", "cashmere", "velluto", "pile", "maglia"];
+const TONALITA = ["chiaro", "medio", "scuro"];
+const MANICHE = ["senza maniche", "corte", "tre quarti", "lunghe"];
 const TEXTURE = ["liscia", "a coste", "lavorata a maglia", "trapuntata", "pelosa", "lucida", "opaca", "stropicciata"];
 
 // Categorie per cui ha senso lo strato (si mettono una sopra l'altra sul busto)
-const CON_STRATO = ["maglie", "top", "vestiti", "giacche", "cappotti"];
+const CON_STRATO = ["maglie", "top", "camicie", "polo", "felpe", "maglioni", "vestiti", "giacche", "cappotti"];
+// Categorie per cui ha senso la lunghezza delle maniche
+const CON_MANICHE = ["maglie", "top", "camicie", "polo", "felpe", "maglioni", "vestiti"];
 // Categorie per cui il calore non ha senso
 const SENZA_CALORE = ["borse"];
 // Strato proposto in automatico quando scelgo la categoria (le maglie no: possono essere base o intermedio)
 // { chiave: valore } = dizionario Python
-const STRATO_PROPOSTO = { top: "base", vestiti: "base", giacche: "esterno", cappotti: "esterno" };
+const STRATO_PROPOSTO = {
+  top: "base", camicie: "base", polo: "base", vestiti: "base",
+  felpe: "intermedio", maglioni: "intermedio", giacche: "esterno", cappotti: "esterno",
+};
 
 // I nomi dei campi del modulo che finiscono nella scheda del capo
-const CAMPI = ["categoria", "colore", "tessuto", "texture", "fantasia", "strato", "calore", "note"];
+const CAMPI = ["categoria", "colore", "tonalita", "tessuto", "texture", "fantasia", "maniche", "strato", "calore", "note"];
 
 // Lato massimo delle foto salvate (in pixel): foto più piccole = database più leggero
 const LATO_FOTO = 1024;
@@ -105,6 +113,8 @@ filtro.add(new Option("🧺 In lavatrice", FILTRO_LAVATRICE), 1);
 riempiSelect(form.elements.categoria, CATEGORIE, "— scegli —");
 riempiSelect(form.elements.fantasia, FANTASIE, "—");
 riempiSelect(form.elements.strato, STRATI, "—");
+riempiSelect(form.elements.tonalita, TONALITA, "—");
+riempiSelect(form.elements.maniche, MANICHE, "—");
 menuConAltro(form.elements.colore, COLORI, "il colore");
 menuConAltro(form.elements.tessuto, TESSUTI, "il tessuto");
 menuConAltro(form.elements.texture, TEXTURE, "la texture");
@@ -159,7 +169,10 @@ async function mostraArmadio() {
 
     const testo = document.createElement("span");
     // [..].filter(Boolean) toglie i valori vuoti, join = " · ".join(...) di Python
-    testo.textContent = [capo.categoria, capo.colore].filter(Boolean).join(" · ");
+    // "medio" non lo scrivo: "polo · blu scuro", ma "polo · blu"
+    const tono = capo.tonalita === "medio" ? "" : capo.tonalita;
+    const colore = [capo.colore, tono].filter(Boolean).join(" ");
+    testo.textContent = [capo.categoria, colore].filter(Boolean).join(" · ");
     // Pallino col colore principale trovato nella foto (se il capo ha una palette)
     if (capo.palette && capo.palette.length) {
       const pallino = document.createElement("i");
@@ -263,6 +276,7 @@ function mostraAnteprima(foto) {
 function aggiornaCampiCategoria() {
   const categoria = form.elements.categoria.value;
   el("campo-strato").hidden = !CON_STRATO.includes(categoria);
+  el("campo-maniche").hidden = !CON_MANICHE.includes(categoria);
   el("campo-calore").hidden = SENZA_CALORE.includes(categoria);
 }
 
@@ -328,9 +342,20 @@ async function trovaColori(foto, proponi) {
 
   const menu = form.elements.colore;
   if (proponi && paletteScelta.length > 0 && (!menu.value || coloreAutomatico)) {
-    menu.value = paletteScelta[0].nome;
+    scegliColore(paletteScelta[0]);
     coloreAutomatico = true;
   }
+}
+
+// Mette nei menu Colore e Tonalità un colore trovato, es. {nome: "marrone", tono: "scuro"}
+function scegliColore(c) {
+  form.elements.colore.value = c.nome;
+  form.elements.tonalita.value = c.tono || ""; // nero e bianco non hanno tonalità
+}
+
+// Testo di un colore trovato: "marrone scuro", ma solo "marrone" se è medio
+function testoColore(c) {
+  return c.tono && c.tono !== "medio" ? `${c.nome} ${c.tono}` : c.nome;
 }
 
 // Disegna un pallino per ogni colore trovato, con nome e percentuale
@@ -346,20 +371,19 @@ function mostraColoriTrovati() {
     const pallino = document.createElement("i");
     pallino.className = "pallino";
     pallino.style.background = c.hex;
-    bottone.append(pallino, `${c.nome} ${c.quota}%`);
+    bottone.append(pallino, `${testoColore(c)} ${c.quota}%`);
     // Tocco sul pallino = scelgo io quel colore
     bottone.addEventListener("click", () => {
-      form.elements.colore.value = c.nome;
+      scegliColore(c);
       coloreAutomatico = false;
     });
     contenitore.append(bottone);
   }
 }
 
-// Se cambio il colore a mano dal menu, l'app non lo sovrascrive più
-form.elements.colore.addEventListener("change", () => {
-  coloreAutomatico = false;
-});
+// Se cambio colore o tonalità a mano dal menu, l'app non li sovrascrive più
+form.elements.colore.addEventListener("change", () => (coloreAutomatico = false));
+form.elements.tonalita.addEventListener("change", () => (coloreAutomatico = false));
 
 // Salvataggio: "submit" succede quando premo il bottone "Salva" del modulo
 form.addEventListener("submit", async (evento) => {
@@ -379,6 +403,7 @@ form.addEventListener("submit", async (evento) => {
   capo.versionePalette = VERSIONE_COLORE;
   // I campi nascosti non contano: niente strato, e calore 0 (una borsa non scalda)
   if (el("campo-strato").hidden) capo.strato = "";
+  if (el("campo-maniche").hidden) capo.maniche = "";
   if (el("campo-calore").hidden) capo.calore = 0;
 
   if (capoAperto) {

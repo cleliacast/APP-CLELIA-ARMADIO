@@ -13,12 +13,15 @@ const K = 4;               // quanti gruppi (colori) cerca k-means (uno in più 
 const ITERAZIONI = 20;     // numero massimo di giri di k-means
 // Versione del metodo di analisi: quando lo miglioro aumento il numero,
 // e l'app ricalcola i colori dei capi analizzati con il metodo vecchio.
-const VERSIONE_COLORE = 2;
+const VERSIONE_COLORE = 3;
 const QUOTA_MINIMA = 8;    // i colori sotto l'8% della foto li ignoro (cuciture, ombre, bottoni…)
 // Saturazione (in Lab si chiama "croma": quanto un colore è vivo, 0 = grigio puro).
 // Sotto questa soglia il colore è "neutro" (nero / grigio / bianco), sopra è un colore vero.
-// Serve perché nelle foto i colori escono più spenti: un marrone scuro ha croma bassa ma non zero.
-const CROMA_NEUTRI = 7;
+// Serve perché nelle foto i colori escono più spenti: un marrone scuro o un celeste hanno croma
+// bassa ma non zero. Misurati su colori di prova: neutri fino a ~4, celesti e marroni scuri da ~5.6.
+const CROMA_NEUTRI = 5;
+// Quanto la luminosità deve scostarsi dalla media del colore per dire "chiaro" o "scuro"
+const SCARTO_TONO = 12;
 const NEUTRI = ["nero", "grigio", "bianco"];
 
 // Colori di riferimento per dare un nome ai gruppi: per alcuni nomi ci sono più sfumature.
@@ -28,9 +31,10 @@ const COLORI_RIFERIMENTO = {
   bianco: ["#f5f5f2"],
   grigio: ["#505050", "#808080", "#b4b4b4"],
   beige: ["#d8c3a5", "#e8dcc4", "#c2a77f"],
-  marrone: ["#5c3a21", "#8b5a2b", "#a0785a"],
+  marrone: ["#33281f", "#5c3a21", "#8b5a2b", "#a0785a"],
   blu: ["#1c2a4f", "#14206e", "#2346a0"],
-  azzurro: ["#87b5e0", "#5fa0d8"],
+  azzurro: ["#87b5e0", "#5fa0d8", "#4a90d9"],
+  celeste: ["#c8d6e2", "#b0c4d6", "#a7c7e7"],
   jeans: ["#4f6d8f", "#3b5373"],
   rosso: ["#c0262d", "#e03a3a"],
   bordeaux: ["#6d1a2b", "#8a2337"],
@@ -104,6 +108,24 @@ function nomeColore(lab) {
     }
   }
   return migliore;
+}
+
+// Luminosità media (la L di Lab) dei riferimenti di ogni colore.
+// Python: {nome: media([r.lab[0] for r in RIFERIMENTI_LAB if r.nome == nome]) for nome in COLORI_RIFERIMENTO}
+const L_MEDIA = {};
+for (const nome of Object.keys(COLORI_RIFERIMENTO)) { // Object.keys = dict.keys()
+  const luminosita = RIFERIMENTI_LAB.filter((r) => r.nome === nome).map((r) => r.lab[0]);
+  L_MEDIA[nome] = luminosita.reduce((a, b) => a + b, 0) / luminosita.length;
+}
+
+// Tonalità: confronto la luminosità del colore con quella media del suo nome.
+// Un marrone molto più scuro del marrone "medio" è "scuro". Nero e bianco non hanno tonalità.
+function tonoColore(nome, lab) {
+  if (nome === "nero" || nome === "bianco") return "";
+  const scarto = lab[0] - L_MEDIA[nome];
+  if (scarto < -SCARTO_TONO) return "scuro";
+  if (scarto > SCARTO_TONO) return "chiaro";
+  return "medio";
 }
 
 // ---------- Lettura dei pixel ----------
@@ -226,7 +248,7 @@ function kMeans(punti, k, iterazioni) {
 // ---------- Funzione principale ----------
 
 // Analizza la foto e restituisce i colori principali, dal più presente:
-// [{ nome: "blu", hex: "#25355e", quota: 62 }, { nome: "bianco", hex: "#f0efe9", quota: 21 }]
+// [{ nome: "blu", tono: "scuro", hex: "#25355e", quota: 62 }, { nome: "bianco", tono: "", hex: "#f0efe9", quota: 21 }]
 // (quota = percentuale del capo coperta da quel colore)
 async function analizzaColori(foto) {
   // "Spacchettamento" come in Python: pixel, scontornata, bordo, centro = ...
@@ -264,18 +286,23 @@ async function analizzaColori(foto) {
   const pixelCapo = pixel.length - (sfondo >= 0 ? quanti[sfondo] : 0);
 
   // Unisco i gruppi con lo stesso nome (es. due sfumature di "nero" per le ombre).
-  // perNome è un dizionario: { "nero": {nome, hex, quota, pixel}, … }
+  // perNome è un dizionario: { "nero": {nome, tono, hex, quota, pixel}, … }
   const perNome = {};
   centri.forEach((centroLab, g) => {
     if (quanti[g] === 0 || g === sfondo) return; // return dentro forEach = continue
     const nome = nomeColore(centroLab);
     const quota = (100 * quanti[g]) / pixelCapo;
     const hex = rgbInHex(somme[g].map((s) => s / quanti[g]));
+    const tono = tonoColore(nome, centroLab);
     const gia = perNome[nome];
-    if (!gia) perNome[nome] = { nome, hex, quota, pixel: quanti[g] };
+    if (!gia) perNome[nome] = { nome, tono, hex, quota, pixel: quanti[g] };
     else {
       gia.quota += quota;
-      if (quanti[g] > gia.pixel) { gia.hex = hex; gia.pixel = quanti[g]; } // tengo la sfumatura più presente
+      if (quanti[g] > gia.pixel) { // tengo la sfumatura più presente
+        gia.hex = hex;
+        gia.tono = tono;
+        gia.pixel = quanti[g];
+      }
     }
   });
 
@@ -283,5 +310,5 @@ async function analizzaColori(foto) {
   return Object.values(perNome)
     .sort((a, b) => b.quota - a.quota)
     .filter((c) => c.quota >= QUOTA_MINIMA)
-    .map((c) => ({ nome: c.nome, hex: c.hex, quota: Math.round(c.quota) }));
+    .map((c) => ({ nome: c.nome, tono: c.tono, hex: c.hex, quota: Math.round(c.quota) }));
 }
